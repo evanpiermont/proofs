@@ -18,14 +18,8 @@ Conventions.
 * `[σ] = {ω | σ ∈ ω}` is written out inline; `S(𝒜)` appears only through `O(𝒜) = P \ S(𝒜)`.
 
 Deviations from the written proofs (each is a shortening):
-* Lemma `algebra` is proved from `Mod(A_φB) = (Mod A ∩ Mod φ) ∪ (Mod B \ Mod φ)` (via (M1)–(M2)).
-* Lemma `stone` (b), (c) are proved from the states `ω_w = {σ ∈ Σ : w ⊨ σ}` given by models
-  `w` of the context (`worldState`), plus compactness, instead of being cited.
 * `f_A(ω)` is defined as the unique `x` with `τ_x ∈ A + ω`, so Lemma `eventmap` (a) and the
   uniqueness of `σ_A(φ)` up to `≡_𝒜` are not needed.
-* Injectivity uses `A = ⋂_ω (A + ω)` (`mem_iff_forall_state`) and Lemma `acts` (b), so the
-  expansion `φ ↔ ⋁_x (φ[x] ∧ τ_x)` of Lemma `normal` is not needed.
-* Lemma `paste` uses only the uniqueness clause of representation.
 -/
 
 set_option linter.style.whitespace false
