@@ -9,9 +9,9 @@ import Mathlib.Order.PrimeSeparator
 Single-file version. Sections follow the paper:
 1. Sections 2–3: `⇒⋆` and I1–I5, translations and C1–C3, Lemma 1, Proposition 1
 2. Theorem 2
-3. Section 4: joint state-spaces, Proposition 3, Lemmas 3–4, Theorem 4
+3. Section 4: joint state-spaces, Proposition 3, Lemmas 2–3, Theorem 4
 4. Section 5: Proposition 5 (common language)
-5. Appendix: Definition 4, Lemmas 6–8, Proposition 6
+5. Appendix: Definition 4, Lemmas 4–6, Proposition 6
 6. Axiom audit (`#print axioms`)
 
 Conventions.
@@ -329,7 +329,7 @@ lemma Rep.consistent (hR : CrossImp R) (h : Rep R T) : T.Consistent :=
 /-- **Theorem 2**, formula `(T-from-imp)`: given I1–I2, `(⋆±)` say exactly that `T⁻ᵢⱼ λ` is the
 most general `η` with `η ⇒⋆ λ` and `T⁺ᵢⱼ λ` the most specific `η` with `λ ⇒⋆ η`. Read in `LSⱼ`,
 so the latter is `∗` when no `η ∈ LLⱼ` works (`⋀∅ = ∗`). The maximum/minimum exists outright:
-completeness of `Lⱼ`, Lemma 2 and the `η†`-argument in the paper are not needed. -/
+completeness of `Lⱼ` and the `η†`-argument in the paper are not needed. -/
 theorem theorem2_formula (hR : CrossImp R) : Represents R T ↔
     ∀ x, IsGreatest {y | R (inr y) (inl x)} (T.inn x) ∧ IsLeast {y | R (inl x) (inr y)} (T.out x) :=
   ⟨fun h x => ⟨⟨(h.inner x _).2 le_rfl, fun y hy => (h.inner x y).1 hy⟩,
@@ -342,7 +342,7 @@ end Translation
 end Theorem2
 
 
-/-! # Section 4: joint state spaces (Proposition 3, Theorem 4, Lemmas 3–4) -/
+/-! # Section 4: joint state spaces (Proposition 3, Theorem 4, Lemmas 2–3) -/
 
 section StateSpace
 
@@ -542,9 +542,9 @@ lemma IsState.swap {ω : Set (WithTop β ⊕ WithTop α)} (h : IsState (swapRel 
   ⟨let ⟨x, hx⟩ := h.nonempty; ⟨x.swap, by simpa⟩,
     fun hxy hx => h.upward (by simpa [swapRel] using hxy) hx, h.ultra₂, h.ultra₁⟩
 
-/-- **Lemma 3** (the case used: `F = U` an ultrafilter): if `tⱼ ∈ ⇑⋆U`, then `⇑⋆U ∩ LLⱼ` is a
+/-- **Lemma 2** (the case used: `F = U` an ultrafilter): if `tⱼ ∈ ⇑⋆U`, then `⇑⋆U ∩ LLⱼ` is a
 proper filter. -/
-lemma lemma3 (hR : CrossImp R) {U : α → Prop} (hU : IsUltra U)
+lemma lemma2 (hR : CrossImp R) {U : α → Prop} (hU : IsUltra U)
     (ht : ∃ a, U a ∧ R (inl a) (inr (⊤ : β))) :
     ∃ G : Order.PFilter β, (∀ b, b ∈ G ↔ ∃ a, U a ∧ R (inl a) (inr b)) ∧ (⊥ : β) ∉ G := by
   have hG : Order.IsPFilter {b : β | ∃ a, U a ∧ R (inl a) (inr b)} := by
@@ -567,7 +567,7 @@ lemma lemma3 (hR : CrossImp R) {U : α → Prop} (hU : IsUltra U)
   rw [← WithTop.coe_bot, WithTop.coe_le_coe, le_bot_iff] at this
   exact hU.not_bot (this ▸ ha)
 
-/-- The set `U ∪ V ∪ {∗₁, ∗₂}` of Lemma 4. -/
+/-- The set `U ∪ V ∪ {∗₁, ∗₂}` of Lemma 3. -/
 def glue (U : α → Prop) (V : β → Prop) : Set (WithTop α ⊕ WithTop β) :=
   {z | (∀ a : α, z = inl ↑a → U a) ∧ ∀ b : β, z = inr ↑b → V b}
 
@@ -579,9 +579,9 @@ variable {U : α → Prop} {V : β → Prop}
 @[simp] lemma mem_glue_inr_top : inr ⊤ ∈ glue U V := by simp [glue]
 end glue
 
-/-- **Lemma 4** (with `G = V` an ultrafilter, the case used): if `tⱼ ∈ ⇑⋆U` and
+/-- **Lemma 3** (with `G = V` an ultrafilter, the case used): if `tⱼ ∈ ⇑⋆U` and
 `⇑⋆U ∩ LLⱼ ⊆ V`, then `U ∪ V ∪ {∗₁, ∗₂}` is a state. -/
-lemma lemma4 (hR : CrossImp R) {U : α → Prop} {V : β → Prop} (hU : IsUltra U) (hV : IsUltra V)
+lemma lemma3 (hR : CrossImp R) {U : α → Prop} {V : β → Prop} (hU : IsUltra U) (hV : IsUltra V)
     (ht : ∃ a, U a ∧ R (inl a) (inr (⊤ : β)))
     (hUV : ∀ (a : α) (b : β), U a → R (inl a) (inr b) → V b) :
     IsState R (glue U V) := by
@@ -626,7 +626,7 @@ def emb : α ⊕ β → WithTop α ⊕ WithTop β := Sum.map (↑) (↑)
 
 /-- The core of Theorem 4, `(2) ⇒ (3)`: if `λ ∈ LL₁`, `z ∈ LL₁ ∪ LL₂` and `λ ⇏⋆ z`, some state
 contains `λ` but not `z`. `hmax` provides the greatest `κ` with `κ ⇒⋆ η`
-(it is `T⁻₂₁ η`; the paper obtains it from completeness and Lemma 2). -/
+(it is `T⁻₂₁ η`; the paper obtains it as a supremum, using completeness). -/
 lemma exists_state (hR : CrossImp R)
     (hmax : ∀ b : β, ∃ c : WithTop α, ∀ κ, R (inl κ) (inr ↑b) ↔ κ ≤ c)
     (a : α) (z : α ⊕ β) (h : ¬ R (inl ↑a) (emb z)) :
@@ -645,13 +645,13 @@ lemma exists_state (hR : CrossImp R)
   replace haU : U a := haU a (Order.PFilter.mem_principal.2 le_rfl)
   have hzU : ∀ κ, U κ → ¬ R (inl ↑κ) (emb z) := fun κ hκ hr => hφU (hU.mono ((hφ κ).1 hr) hκ)
   by_cases ht : ∃ κ, U κ ∧ R (inl κ) (inr (⊤ : β))
-  · -- `G = ⇑⋆U ∩ LL₂` is a proper filter (Lemma 3); extend it to `V`, avoiding `z` if `z ∈ LL₂`.
-    obtain ⟨G, hG, hGbot⟩ := lemma3 hR hU ht
+  · -- `G = ⇑⋆U ∩ LL₂` is a proper filter (Lemma 2); extend it to `V`, avoiding `z` if `z ∈ LL₂`.
+    obtain ⟨G, hG, hGbot⟩ := lemma2 hR hU ht
     obtain ⟨V, hV, hGV, hzV⟩ := exists_ultra (F := G) (b := z.elim (fun _ => ⊥) id) (by
       rcases z with a' | b
       · exact hGbot
       · exact fun hb => let ⟨κ, hκ, hr⟩ := (hG b).1 hb; hzU κ hκ hr)
-    refine ⟨glue U V, lemma4 hR hU hV ht fun κ b hκ hr => hGV b ((hG b).2 ⟨κ, hκ, hr⟩),
+    refine ⟨glue U V, lemma3 hR hU hV ht fun κ b hκ hr => hGV b ((hG b).2 ⟨κ, hκ, hr⟩),
       by simpa using haU, ?_⟩
     rcases z with a' | b
     · simpa using fun h' => hzU a' h' ((hR.1.ext _ _).2 le_rfl)
@@ -902,7 +902,7 @@ theorem prop5_common (hnt : ∃ a ∈ perfect R, a ≠ ⊥) :
 end Common
 
 
-/-! # Appendix: eliciting `⇒⋆` from preferences (Definition 4, Lemmas 6–8, Proposition 6)
+/-! # Appendix: eliciting `⇒⋆` from preferences (Definition 4, Lemmas 4–6, Proposition 6)
 
 A bet `1_λ0` on `λ ∈ LSᵢ` is identified with `λ`; `1_∗` is `⊤`.
 `P.pref₁ η λ λ'` means `1_λ0 ≿¹_η 1_λ'0` (agent 1, informed that `η ∈ LS₂` is true), and
@@ -975,24 +975,24 @@ def Axioms : Prop := P.Basic ∧ P.swap.Basic ∧ P.Extra ∧ P.swap.Extra
 
 variable {P}
 
-/-- **Lemma 8**: `λ ∼_η ∗` iff `λ' ∼_η ∗` for all `λ' ⇐ λ` (by P2 and transitivity). -/
+/-- **Lemma 6**: `λ ∼_η ∗` iff `λ' ∼_η ∗` for all `λ' ⇐ λ` (by P2 and transitivity). -/
 lemma Basic.sure_iff (h : P.Basic) {η x} : P.sure η x ↔ ∀ x', x ≤ x' → P.sure η x' :=
   ⟨fun hx _ hxx' => ⟨h.trans (h.mono η hxx') hx.1, h.mono η le_top⟩, fun H => H x le_rfl⟩
 
-/-- **Lemma 7** (i), for nonempty `H` (for `H = ∅` it is false): from P3. -/
-lemma Basic.lemma7_i (h : P.swap.Basic) {η : WithTop β} {H : Set (WithTop α)} {m} (hm : IsGLB H m) (hne : H.Nonempty)
+/-- **Lemma 5** (i), for nonempty `H` (for `H = ∅` it is false): from P3. -/
+lemma Basic.lemma5_i (h : P.swap.Basic) {η : WithTop β} {H : Set (WithTop α)} {m} (hm : IsGLB H m) (hne : H.Nonempty)
     (hH : ∀ x ∈ H, P.swap.sure x η) : P.swap.sure m η :=
   let ⟨x, hx⟩ := hne; h.info le_top (hm.1 hx) (hH x hx)
 
-/-- **Lemma 7** (ii), for nonempty `H`: from P2 (Lemma 8). Lemma 7 is not used elsewhere. -/
-lemma Basic.lemma7_ii (h : P.Basic) {η : WithTop β} {H : Set (WithTop α)} {m} (hm : IsLUB H m) (hne : H.Nonempty)
+/-- **Lemma 5** (ii), for nonempty `H`: from P2 (Lemma 6). Lemma 5 is not used elsewhere. -/
+lemma Basic.lemma5_ii (h : P.Basic) {η : WithTop β} {H : Set (WithTop α)} {m} (hm : IsLUB H m) (hne : H.Nonempty)
     (hH : ∀ x ∈ H, P.sure η x) : P.sure η m :=
   let ⟨x, hx⟩ := hne; h.sure_iff.1 (hH x hx) m (hm.1 hx)
 
-/-- **Lemma 6**: under P1–P4, `⇒⋆` is transitive (reflexivity is P1 / `le_rfl`). The paper's
-three cases plus their mirror images; case (i) is P3 directly, case (ii) is Lemma 8, and
+/-- **Lemma 4**: under P1–P4, `⇒⋆` is transitive (reflexivity is P1 / `le_rfl`). The paper's
+three cases plus their mirror images; case (i) is P3 directly, case (ii) is Lemma 6, and
 case (iii) is P4. -/
-lemma lemma6 (h₁ : P.Basic) (h₂ : P.swap.Basic) {x y z} :
+lemma lemma4 (h₁ : P.Basic) (h₂ : P.swap.Basic) {x y z} :
     P.toRel x y → P.toRel y z → P.toRel x z := by
   rcases x with x | x <;> rcases y with y | y <;> rcases z with z | z <;> simp only [toRel]
   · exact le_trans
@@ -1006,7 +1006,7 @@ lemma lemma6 (h₁ : P.Basic) (h₂ : P.swap.Basic) {x y z} :
 
 lemma postulates_toRel (h : P.Axioms) : Postulates P.toRel where
   ext _ _ := Iff.rfl
-  trans := lemma6 h.1 h.2.1
+  trans := lemma4 h.1 h.2.1
   bot := by simpa [toRel] using h.2.2.2.bound ⊥
   top := ⟨h.2.1.refl _ _, h.2.1.refl _ _⟩
   inf := h.2.2.2.conn_inf
@@ -1108,5 +1108,5 @@ open Translation in
 #print axioms prop5_common
 #print axioms Prefs.prop6_1
 #print axioms Prefs.prop6_2
-#print axioms Prefs.lemma6
+#print axioms Prefs.lemma4
 #print axioms nonconst_not_enough
