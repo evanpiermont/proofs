@@ -7,9 +7,9 @@ import Mathlib.Order.PrimeSeparator
 # Lean formalization of *Do You Know What I Mean?*
 
 Single-file version. Sections follow the paper:
-1. Sections 2–3: `⇒⋆` and I1–I5, translations and C1–C3, Lemma 1, Proposition 1
+1. Sections 2–3: `⇒⋆` and I1–I4, translations and C1–C2, Lemma 1, Proposition 1
 2. Theorem 2
-3. Section 4: joint state-spaces, Proposition 3, Lemmas 2–3, Theorem 4
+3. Section 4: joint state-spaces, Proposition 3, I5 and C3, Lemmas 2–3, Theorem 4
 4. Section 5: Proposition 5 (common language)
 5. Appendix: Definition 4, Lemmas 4–6, Proposition 6
 6. Axiom audit (`#print axioms`)
@@ -52,7 +52,7 @@ def swapRel (R : XRel α β) : XRel β α := fun x y => R x.swap y.swap
 
 variable [BooleanAlgebra α] [BooleanAlgebra β]
 
-/-- Postulates I1–I5 for `(i, j) = (1, 2)`.
+/-- Postulates I1–I4 for `(i, j) = (1, 2)`.
 
 Note on I4: the paper takes `H ⊆ LLⱼ`. If `⋀H` is computed in `LLⱼ`, then `H = ∅` gives
 `⋀H = tⱼ` and I4(i) forces `λ ⇒⋆ tⱼ` for every `λ` (contradicting `λ_plat ⇏⋆ t₂` in the
@@ -72,11 +72,8 @@ structure Postulates (R : XRel α β) : Prop where
   inf : ∀ x (H : Set (WithTop β)) m, IsGLB H m → (∀ y ∈ H, R (inl x) (inr y)) → R (inl x) (inr m)
   /-- I4 (ii) (Connective consistency). -/
   sup : ∀ x (H : Set (WithTop β)) m, IsLUB H m → (∀ y ∈ H, R (inr y) (inl x)) → R (inr m) (inl x)
-  /-- I5 (Negation consistency): if `λ ⇒⋆ tⱼ` and `η ⇒⋆ ¬λ` then `λ ⇒⋆ ¬η`. -/
-  neg : ∀ (a : α) (b : β), R (inl a) (inr (⊤ : β)) → R (inr b) (inl (aᶜ : α)) →
-    R (inl a) (inr (bᶜ : β))
 
-/-- `⇒⋆` satisfies I1–I5 (both instances `(1,2)` and `(2,1)`). -/
+/-- `⇒⋆` satisfies I1–I4 (both instances `(1,2)` and `(2,1)`). -/
 def CrossImp (R : XRel α β) : Prop := Postulates R ∧ Postulates (swapRel R)
 
 lemma CrossImp.swap {R : XRel α β} (h : CrossImp R) : CrossImp (swapRel R) :=
@@ -120,13 +117,8 @@ structure GalApprox (T : Translation α β) : Prop where
   /-- C2 (Approximation). -/
   approx : ∀ x, T.inn x ≤ T.out x
 
-/-- C1–C3 for `(i, j) = (1, 2)`. -/
-structure Consistent₁₂ (T : Translation α β) : Prop extends T.GalApprox where
-  /-- C3 (Restricted duality), for `λ` with `T⁺ᵢⱼ λ = η ≠ ∗`. -/
-  rdual : ∀ (a : α) (b : β), T.out a = b → T.inn (aᶜ : α) = ((bᶜ : β) : WithTop β) ⊓ T.inn (⊤ : α)
-
-/-- A translation is consistent if C1–C3 hold for `(1,2)` and `(2,1)`. -/
-def Consistent (T : Translation α β) : Prop := T.Consistent₁₂ ∧ T.swap.Consistent₁₂
+/-- A translation is consistent if C1–C2 hold for `(1,2)` and `(2,1)`. -/
+def Consistent (T : Translation α β) : Prop := T.GalApprox ∧ T.swap.GalApprox
 
 lemma Consistent.swap {T : Translation α β} (h : T.Consistent) : T.swap.Consistent := ⟨h.2, h.1⟩
 
@@ -229,31 +221,13 @@ lemma Rep.inn_coe_ne_top (hR : CrossImp R) (h : Rep R T) (a : α) : T.inn a ≠ 
   hR.not_top_coe a (hR.1.trans hR.1.top ((h.1.inner _ _).2 ht.ge))
 
 /-- Theorem 2, `(2) ⇒ (1)`, for the direction `1 → 2`. -/
-lemma consistent₁₂_of_rep (hR : CrossImp R) (h : Rep R T) : T.Consistent₁₂ := by
+lemma galApprox_of_rep (hR : CrossImp R) (h : Rep R T) : T.GalApprox := by
   -- C1: `(⋆⁻)` for `(i,j)` and `(⋆⁺)` for `(j,i)` describe the same relation `η ⇒⋆ λ`.
   have galois : GaloisConnection T.out' T.inn := fun y x =>
     (h.2.outer y x).symm.trans (h.1.inner x y)
-  refine ⟨⟨galois, fun x => ?_⟩, fun a b hb => ?_⟩
-  · -- C2: `T⁻λ ⇒⋆ λ ⇒⋆ T⁺λ`, then I2 and I1.
-    exact (hR.ext₂ _ _).1 (hR.1.trans ((h.1.inner x _).2 le_rfl) ((h.1.outer x _).2 le_rfl))
-  · -- C3. Write `T⁻(¬λ) = c` and `T⁻(tᵢ) = e`, both in `LLⱼ`.
-    obtain ⟨c, hc⟩ := WithTop.ne_top_iff_exists.1 (h.inn_coe_ne_top hR (aᶜ))
-    obtain ⟨e, he⟩ := WithTop.ne_top_iff_exists.1 (h.inn_coe_ne_top hR ⊤)
-    rw [← hc, ← he, ← WithTop.coe_inf, WithTop.coe_inj]
-    -- `λ ⇒⋆ tⱼ`, since `T⁺λ = b ⇒ⱼ tⱼ`.
-    have hlt : R (inl a) (inr (⊤ : β)) := (h.1.outer _ _).2 (hb ▸ WithTop.coe_le_coe.2 le_top)
-    apply le_antisymm
-    · -- `T⁻(¬λ) ⇒⋆ ¬λ`, so by I5 `λ ⇒⋆ ¬T⁻(¬λ)`, i.e. `T⁺λ ⇒ⱼ ¬T⁻(¬λ)`; and T3.
-      have h5 := hR.1.neg a c hlt ((h.1.inner _ _).2 hc.le)
-      rw [h.1.outer, hb, WithTop.coe_le_coe] at h5
-      refine le_inf (le_compl_comm.1 h5) (WithTop.coe_le_coe.1 ?_)
-      rw [hc, he]; exact galois.monotone_u (WithTop.coe_le_coe.2 le_top)
-    · -- `d := ¬T⁺λ ∧ T⁻tᵢ ⇒⋆ tᵢ` and `λ ⇒⋆ T⁺λ ⇒ⱼ ¬d`; so by I5 (`(j,i)`), `d ⇒⋆ ¬λ`.
-      have hd : R (inr ↑(bᶜ ⊓ e)) (inl (⊤ : α)) := (h.1.inner _ _).2 (by rw [← he]; simp)
-      have hld : R (inl a) (inr ↑(bᶜ ⊓ e)ᶜ) :=
-        (h.1.outer _ _).2 (by rw [hb, WithTop.coe_le_coe, compl_inf, compl_compl]; exact le_sup_left)
-      have h5 := hR.2.neg (bᶜ ⊓ e) a hd hld
-      rw [← WithTop.coe_le_coe, hc]; exact (h.1.inner _ _).1 h5
+  refine ⟨galois, fun x => ?_⟩
+  -- C2: `T⁻λ ⇒⋆ λ ⇒⋆ T⁺λ`, then I2 and I1.
+  exact (hR.ext₂ _ _).1 (hR.1.trans ((h.1.inner x _).2 le_rfl) ((h.1.outer x _).2 le_rfl))
 
 /-! ### `(1) ⇒ (2)` -/
 
@@ -280,27 +254,20 @@ lemma postulates_toRel (h : T.Consistent) : Postulates T.toRel where
     have g₁ := h.1.galois; have g₂ := h.2.galois
     rintro (x | y) (x' | y') (x'' | y'') h₁ h₂ <;> simp only [toRel] at *
     · exact h₁.trans h₂
-    · exact (out_mono h.2.1 h₁).trans h₂
+    · exact (out_mono h.2 h₁).trans h₂
     · -- `λᵢ ⇒⋆ ηⱼ ⇒⋆ ιᵢ`: `λ ⇒ᵢ T⁻ⱼᵢ η ⇒ᵢ T⁺ⱼᵢ η ⇒ᵢ ι`.
       exact ((g₂ _ _).1 h₁).trans ((h.2.approx _).trans ((g₁ _ _).2 h₂))
     · exact h₁.trans h₂
-    · exact h₁.trans (inn_mono h.1.1 h₂)
+    · exact h₁.trans (inn_mono h.1 h₂)
     · -- `λⱼ ⇒⋆ ηᵢ ⇒⋆ ιⱼ`: `λ ⇒ⱼ T⁻ᵢⱼ η ⇒ⱼ T⁺ᵢⱼ η ⇒ⱼ ι` (C2).
       exact h₁.trans ((h.1.approx _).trans h₂)
     · exact h₁.trans h₂
     · exact h₁.trans h₂
-  bot := (out_bot h.2.1).le
+  bot := (out_bot h.2).le
   top := le_top
   -- I4: immediate from the definition of meets/joins (the paper does the binary case).
   inf _ _ _ hm hH := hm.2 fun y hy => hH y hy
   sup _ _ _ hm hH := hm.2 fun y hy => hH y hy
-  -- I5: C3 applied to `T⁺λ = c ≠ ∗`.
-  neg a b h₁ h₂ := by
-    simp only [toRel] at *
-    obtain ⟨c, hc⟩ := WithTop.ne_top_iff_exists.1 (ne_top_of_le_ne_top WithTop.coe_ne_top h₁)
-    rw [h.1.rdual a c hc.symm, le_inf_iff, WithTop.coe_le_coe] at h₂
-    rw [← hc, WithTop.coe_le_coe]
-    exact le_compl_comm.1 h₂.1
 
 lemma rep_toRel (h : T.Consistent) : Rep T.toRel T :=
   ⟨⟨fun _ _ => Iff.rfl, fun _ _ => Iff.rfl⟩,
@@ -316,12 +283,12 @@ lemma Rep.eq_toRel (hR : CrossImp R) (h : Rep R T) : R = T.toRel := by
   exacts [propext (hR.1.ext _ _), propext (h.1.outer _ _), propext (h.1.inner _ _),
     propext (hR.ext₂ _ _)]
 
-/-- **Theorem 2.** `T` is consistent iff there is a unique `⇒⋆` satisfying I1–I5 and `(⋆±)`. -/
+/-- **Theorem 2.** `T` is consistent iff there is a unique `⇒⋆` satisfying I1–I4 and `(⋆±)`. -/
 theorem theorem2 : T.Consistent ↔ ∃! R, CrossImp R ∧ Rep R T := by
   constructor
   · exact fun h => ⟨T.toRel, ⟨crossImp_toRel h, rep_toRel h⟩, fun R hR => hR.2.eq_toRel hR.1⟩
   · rintro ⟨R, ⟨hR, h⟩, -⟩
-    exact ⟨consistent₁₂_of_rep hR h, consistent₁₂_of_rep hR.swap h.swap⟩
+    exact ⟨galApprox_of_rep hR h, galApprox_of_rep hR.swap h.swap⟩
 
 lemma Rep.consistent (hR : CrossImp R) (h : Rep R T) : T.Consistent :=
   theorem2.2 ⟨R, ⟨hR, h⟩, fun _ h' => (h'.2.eq_toRel h'.1).trans (h.eq_toRel hR).symm⟩
@@ -442,7 +409,7 @@ theorem prop3 (hR : CrossImp R) (h : Rep R T) :
     have I : ∀ x y, v₂.ext y ≤ v₁.ext x ↔ y ≤ T.inn x := by
       intro x y
       induction x using WithTop.recTopCoe with
-      | top => simp [inn_top hT.1.1]
+      | top => simp [inn_top hT.1]
       | coe a =>
         induction y using WithTop.recTopCoe with
         | top => simpa using h.inn_coe_ne_top hR a
@@ -453,22 +420,81 @@ theorem prop3 (hR : CrossImp R) (h : Rep R T) :
       | top => simp
       | coe b =>
         induction x using WithTop.recTopCoe with
-        | top => simp [out_top hT.1.1]
+        | top => simp [out_top hT.1]
         | coe a => rw [← h.1.outer, (H a b).2]; simp
     exact ⟨⟨I, O⟩, fun y x => (O x y).trans (hT.2.galois _ _), fun y x => (I x y).trans
       (hT.1.galois _ _).symm⟩
   · rintro ⟨⟨I, O⟩, -⟩ a b
     rw [h.1.inner, h.1.outer, ← I, ← O]; simp
 
+/-! ### Negation consistency (I5) and restricted duality (C3) -/
+
+/-- Postulate I5 for `(i, j) = (1, 2)`. -/
+structure NegCons₁₂ (R : XRel α β) : Prop where
+  /-- I5 (Negation consistency): if `λ ⇒⋆ tⱼ` and `η ⇒⋆ ¬λ` then `λ ⇒⋆ ¬η`. -/
+  neg : ∀ (a : α) (b : β), R (inl a) (inr (⊤ : β)) → R (inr b) (inl (aᶜ : α)) →
+    R (inl a) (inr (bᶜ : β))
+
+/-- `⇒⋆` satisfies I5 (both instances `(1,2)` and `(2,1)`). -/
+def NegCons (R : XRel α β) : Prop := NegCons₁₂ R ∧ NegCons₁₂ (swapRel R)
+
+lemma NegCons.swap (h : NegCons R) : NegCons (swapRel R) := ⟨h.2, by simpa using h.1⟩
+
+namespace Translation
+
+/-- C3 for `(i, j) = (1, 2)`. -/
+structure RDual₁₂ (T : Translation α β) : Prop where
+  /-- C3 (Restricted duality), for `λ` with `T⁺ᵢⱼ λ = η ≠ ∗`. -/
+  rdual : ∀ (a : α) (b : β), T.out a = b → T.inn (aᶜ : α) = ((bᶜ : β) : WithTop β) ⊓ T.inn (⊤ : α)
+
+/-- C3 for `(1,2)` and `(2,1)`. -/
+def RDual (T : Translation α β) : Prop := T.RDual₁₂ ∧ T.swap.RDual₁₂
+
+/-- Theorem 4, `(1) ⇔ (2)`: given I1–I4 and `(⋆±)`, I5 gives C3 (direction `1 → 2`). -/
+lemma rdual₁₂_of_rep (hR : CrossImp R) (hN : NegCons R) (h : Rep R T) : T.RDual₁₂ := by
+  refine ⟨fun a b hb => ?_⟩
+  -- C3. Write `T⁻(¬λ) = c` and `T⁻(tᵢ) = e`, both in `LLⱼ`.
+  obtain ⟨c, hc⟩ := WithTop.ne_top_iff_exists.1 (h.inn_coe_ne_top hR (aᶜ))
+  obtain ⟨e, he⟩ := WithTop.ne_top_iff_exists.1 (h.inn_coe_ne_top hR ⊤)
+  rw [← hc, ← he, ← WithTop.coe_inf, WithTop.coe_inj]
+  -- `λ ⇒⋆ tⱼ`, since `T⁺λ = b ⇒ⱼ tⱼ`.
+  have hlt : R (inl a) (inr (⊤ : β)) := (h.1.outer _ _).2 (hb ▸ WithTop.coe_le_coe.2 le_top)
+  apply le_antisymm
+  · -- `T⁻(¬λ) ⇒⋆ ¬λ`, so by I5 `λ ⇒⋆ ¬T⁻(¬λ)`, i.e. `T⁺λ ⇒ⱼ ¬T⁻(¬λ)`; and T3.
+    have h5 := hN.1.neg a c hlt ((h.1.inner _ _).2 hc.le)
+    rw [h.1.outer, hb, WithTop.coe_le_coe] at h5
+    refine le_inf (le_compl_comm.1 h5) (WithTop.coe_le_coe.1 ?_)
+    rw [hc, he]; exact (galApprox_of_rep hR h).galois.monotone_u (WithTop.coe_le_coe.2 le_top)
+  · -- `d := ¬T⁺λ ∧ T⁻tᵢ ⇒⋆ tᵢ` and `λ ⇒⋆ T⁺λ ⇒ⱼ ¬d`; so by I5 (`(j,i)`), `d ⇒⋆ ¬λ`.
+    have hd : R (inr ↑(bᶜ ⊓ e)) (inl (⊤ : α)) := (h.1.inner _ _).2 (by rw [← he]; simp)
+    have hld : R (inl a) (inr ↑(bᶜ ⊓ e)ᶜ) :=
+      (h.1.outer _ _).2 (by rw [hb, WithTop.coe_le_coe, compl_inf, compl_compl]; exact le_sup_left)
+    have h5 := hN.2.neg (bᶜ ⊓ e) a hd hld
+    rw [← WithTop.coe_le_coe, hc]; exact (h.1.inner _ _).1 h5
+
+/-- Theorem 4, `(1) ⇔ (2)`: C3 gives I5 (direction `1 → 2`), C3 applied to `T⁺λ = c ≠ ∗`. -/
+lemma negCons₁₂_toRel (h : T.RDual₁₂) : NegCons₁₂ T.toRel where
+  neg a b h₁ h₂ := by
+    simp only [toRel] at *
+    obtain ⟨c, hc⟩ := WithTop.ne_top_iff_exists.1 (ne_top_of_le_ne_top WithTop.coe_ne_top h₁)
+    rw [h.rdual a c hc.symm, le_inf_iff, WithTop.coe_le_coe] at h₂
+    rw [← hc, WithTop.coe_le_coe]
+    exact le_compl_comm.1 h₂.1
+
+lemma negCons_toRel (h : T.Consistent) (h' : T.RDual) : NegCons T.toRel :=
+  ⟨negCons₁₂_toRel h'.1, by rw [swapRel_toRel h]; exact negCons₁₂_toRel h'.2⟩
+
+end Translation
+
 /-! ### Theorem 4, `(3) ⇒ (1)` -/
 
 /-- C1–C3 for `1 → 2` from the existence of a joint state-space. -/
 lemma consistent₁₂_of_approx (h : IsApprox v₁ v₂ T) (h' : IsApprox v₂ v₁ T.swap) :
-    T.Consistent₁₂ := by
+    T.GalApprox ∧ T.RDual₁₂ := by
   obtain ⟨I, O⟩ := isApprox_iff.1 h
   obtain ⟨-, O'⟩ := isApprox_iff.1 h'
   -- C1 is the chain of equivalences in the paper.
-  refine ⟨⟨fun y x => (O' y x).symm.trans (I x y), fun x => ?_⟩, fun a c hc => ?_⟩
+  refine ⟨⟨fun y x => (O' y x).symm.trans (I x y), fun x => ?_⟩, ⟨fun a c hc => ?_⟩⟩
   · -- C2: `v₂(T⁻λ) ⊆ v₁ λ ⊆ v₂(T⁺λ)`.
     exact v₂.ext_le_ext.1 (((I x _).2 le_rfl).trans ((O x _).2 le_rfl))
   · -- C3: for `η ∈ LL₂`, `η ⇒ ¬T⁺λ ↔ v₁ λ ∩ v₂ η = ∅`, and `v₂ η ⊆ v₁(¬λ) ↔ v₂ η ⊆ v₁ tᵢ \ v₁ λ`.
@@ -581,7 +607,7 @@ end glue
 
 /-- **Lemma 3** (with `G = V` an ultrafilter, the case used): if `tⱼ ∈ ⇑⋆U` and
 `⇑⋆U ∩ LLⱼ ⊆ V`, then `U ∪ V ∪ {∗₁, ∗₂}` is a state. -/
-lemma lemma3 (hR : CrossImp R) {U : α → Prop} {V : β → Prop} (hU : IsUltra U) (hV : IsUltra V)
+lemma lemma3 (hR : CrossImp R) (hN : NegCons₁₂ R) {U : α → Prop} {V : β → Prop} (hU : IsUltra U) (hV : IsUltra V)
     (ht : ∃ a, U a ∧ R (inl a) (inr (⊤ : β)))
     (hUV : ∀ (a : α) (b : β), U a → R (inl a) (inr b) → V b) :
     IsState R (glue U V) := by
@@ -606,7 +632,7 @@ lemma lemma3 (hR : CrossImp R) {U : α → Prop} {V : β → Prop} (hU : IsUltra
           hR.1.trans ((hR.1.ext _ _).2 (WithTop.coe_le_coe.2 inf_le_left)) ha₀t
         have h2 : R (inr b) (inl ↑(a₀ ⊓ a'ᶜ)ᶜ) :=
           hR.1.trans hxy ((hR.1.ext _ _).2 (WithTop.coe_le_coe.2 (by simp)))
-        exact (hV.compl.1 (hUV _ _ hφ (hR.1.neg _ _ h1 h2))) ((mem_glue_inr _).1 hx)
+        exact (hV.compl.1 (hUV _ _ hφ (hN.neg _ _ h1 h2))) ((mem_glue_inr _).1 hx)
   · induction y using WithTop.recTopCoe with
     | top => simp
     | coe b' =>
@@ -627,7 +653,7 @@ def emb : α ⊕ β → WithTop α ⊕ WithTop β := Sum.map (↑) (↑)
 /-- The core of Theorem 4, `(2) ⇒ (3)`: if `λ ∈ LL₁`, `z ∈ LL₁ ∪ LL₂` and `λ ⇏⋆ z`, some state
 contains `λ` but not `z`. `hmax` provides the greatest `κ` with `κ ⇒⋆ η`
 (it is `T⁻₂₁ η`; the paper obtains it as a supremum, using completeness). -/
-lemma exists_state (hR : CrossImp R)
+lemma exists_state (hR : CrossImp R) (hN : NegCons₁₂ R)
     (hmax : ∀ b : β, ∃ c : WithTop α, ∀ κ, R (inl κ) (inr ↑b) ↔ κ ≤ c)
     (a : α) (z : α ⊕ β) (h : ¬ R (inl ↑a) (emb z)) :
     ∃ ω, IsState R ω ∧ inl ↑a ∈ ω ∧ emb z ∉ ω := by
@@ -651,7 +677,7 @@ lemma exists_state (hR : CrossImp R)
       rcases z with a' | b
       · exact hGbot
       · exact fun hb => let ⟨κ, hκ, hr⟩ := (hG b).1 hb; hzU κ hκ hr)
-    refine ⟨glue U V, lemma3 hR hU hV ht fun κ b hκ hr => hGV b ((hG b).2 ⟨κ, hκ, hr⟩),
+    refine ⟨glue U V, lemma3 hR hN hU hV ht fun κ b hκ hr => hGV b ((hG b).2 ⟨κ, hκ, hr⟩),
       by simpa using haU, ?_⟩
     rcases z with a' | b
     · simpa using fun h' => hzU a' h' ((hR.1.ext _ _).2 le_rfl)
@@ -675,7 +701,7 @@ open Translation
 
 /-- Theorem 4, `(2) ⇒ (3)`: the canonical joint state-space of states. -/
 theorem theorem4_23 {α β : Type u} [BooleanAlgebra α] [BooleanAlgebra β] {T : Translation α β}
-    {R : XRel α β} (hR : CrossImp R) (h : Rep R T) :
+    {R : XRel α β} (hR : CrossImp R) (hN : NegCons R) (h : Rep R T) :
     ∃ (Ω : Type u) (v₁ : Presentation α Ω) (v₂ : Presentation β Ω),
       IsApprox v₁ v₂ T ∧ IsApprox v₂ v₁ T.swap := by
   -- events `ev z = {ω | z ∈ ω}` for `z ∈ LL₁ ∪ LL₂`
@@ -684,9 +710,9 @@ theorem theorem4_23 {α β : Type u} [BooleanAlgebra α] [BooleanAlgebra β] {T 
   have key : ∀ z z', R (emb z) (emb z') ↔ ev z ⊆ ev z' := by
     refine fun z z' => ⟨fun hr ω => ω.2.upward hr, fun H => by_contra fun hr => ?_⟩
     rcases z with a | b
-    · obtain ⟨ω, hω, h1, h2⟩ := exists_state hR (fun b => ⟨T.inn' b, h.2.inner b⟩) a z' hr
+    · obtain ⟨ω, hω, h1, h2⟩ := exists_state hR hN.1 (fun b => ⟨T.inn' b, h.2.inner b⟩) a z' hr
       exact h2 (H (a := ⟨ω, hω⟩) h1)
-    · obtain ⟨ω, hω, h1, h2⟩ := exists_state hR.swap (fun a => ⟨T.inn a, h.1.inner a⟩) b z'.swap
+    · obtain ⟨ω, hω, h1, h2⟩ := exists_state hR.swap hN.2 (fun a => ⟨T.inn a, h.1.inner a⟩) b z'.swap
         (by simpa [swapRel] using hr)
       exact h2 (by simpa [ev] using H (a := ⟨_, hω.swap⟩) (by simpa [ev] using h1))
   have inj : ∀ z z', ev z = ev z' → R (emb z) (emb z') ∧ R (emb z') (emb z) := fun z z' he =>
@@ -708,17 +734,21 @@ theorem theorem4_23 {α β : Type u} [BooleanAlgebra α] [BooleanAlgebra β] {T 
   exact ⟨_, v₁, v₂, (prop3 hR h).1 fun a b => ⟨key (inr b) (inl a), key (inl a) (inr b)⟩⟩
 
 /-- **Theorem 4.** For a translation `T`, the following are equivalent:
-(1) `T` is consistent; (2) some `⇒⋆` satisfying I1–I5 is related to `T` by `(T-from-imp)`;
+(1) `T` satisfies C1–C3; (2) the `⇒⋆` defined by `(⋆±)` satisfies I1–I5;
 (3) there is a joint state-space whose approximation is `vⱼ ∘ T ∘ vᵢ⁻¹`.
 Completeness of the languages is not needed. -/
 theorem theorem4 {α β : Type u} [BooleanAlgebra α] [BooleanAlgebra β] (T : Translation α β) :
-    (T.Consistent ↔ ∃ R, CrossImp R ∧ Rep R T) ∧
-    (T.Consistent ↔ ∃ (Ω : Type u) (v₁ : Presentation α Ω) (v₂ : Presentation β Ω),
+    (T.Consistent ∧ T.RDual ↔ ∃ R, CrossImp R ∧ NegCons R ∧ Rep R T) ∧
+    (T.Consistent ∧ T.RDual ↔ ∃ (Ω : Type u) (v₁ : Presentation α Ω) (v₂ : Presentation β Ω),
       IsApprox v₁ v₂ T ∧ IsApprox v₂ v₁ T.swap) := by
-  refine ⟨⟨fun h => ⟨_, crossImp_toRel h, rep_toRel h⟩, fun ⟨R, hR, h⟩ => h.consistent hR⟩,
-    ⟨fun h => theorem4_23 (crossImp_toRel h) (rep_toRel h), ?_⟩⟩
+  refine ⟨⟨fun h => ⟨_, crossImp_toRel h.1, negCons_toRel h.1 h.2, rep_toRel h.1⟩,
+      fun ⟨R, hR, hN, h⟩ => ⟨h.consistent hR, rdual₁₂_of_rep hR hN h,
+        rdual₁₂_of_rep hR.swap hN.swap h.swap⟩⟩,
+    ⟨fun h => theorem4_23 (crossImp_toRel h.1) (negCons_toRel h.1 h.2) (rep_toRel h.1), ?_⟩⟩
   rintro ⟨Ω, v₁, v₂, h, h'⟩
-  exact ⟨consistent₁₂_of_approx h h', consistent₁₂_of_approx h' h⟩
+  obtain ⟨g, r⟩ := consistent₁₂_of_approx h h'
+  obtain ⟨g', r'⟩ := consistent₁₂_of_approx h' h
+  exact ⟨⟨g, g'⟩, r, r'⟩
 
 end StateSpace
 
@@ -748,12 +778,12 @@ lemma prop5_23 (h2 : ∃ b : β, R (inl a) (inr b) ∧ R (inr b) (inl a)) : T.ou
   have hT := h.consistent hR
   obtain ⟨b, hab, hba⟩ := h2
   exact le_antisymm ((h.2.outer _ _).1 (hR.1.trans ((hR.ext₂ _ _).2 ((h.1.outer _ _).1 hab)) hba))
-    ((lemma1_i hT.2.1 _).trans (hT.2.approx _))
+    ((lemma1_i hT.2 _).trans (hT.2.approx _))
 
 /-- Prop. 5, `(3) ⇒ (4)`: C1 twice; the reverse inequality is Lemma 1 (ii) with C2. -/
 lemma prop5_34 (h3 : T.out' (T.out a) = a) : T.inn' (T.inn a) = a := by
   have hT := h.consistent hR
-  exact le_antisymm ((hT.2.approx _).trans (lemma1_ii hT.1.1 _))
+  exact le_antisymm ((hT.2.approx _).trans (lemma1_ii hT.1 _))
     ((hT.2.galois _ _).1 ((hT.1.galois _ _).1 h3.le))
 
 /-- Prop. 5, `(4) ⇒ (1)`: C1 (the paper says `(⋆⁻)` twice; the second is `(⋆⁺)`) and C2. -/
@@ -825,13 +855,13 @@ lemma BiImp.sup {a a' : α} {b b' : β} (h : BiImp R a b) (h' : BiImp R a' b') :
     rel_sup hR (hR.1.trans h.2 (le_rel hR le_sup_left)) (hR.1.trans h'.2 (le_rel hR le_sup_right))⟩
 
 /-- Closure under relative negation (I5 in both directions, then I4). -/
-lemma BiImp.sdiff {a a' : α} {b b' : β} (h : BiImp R a b) (h' : BiImp R a' b') :
+lemma BiImp.sdiff (hN : NegCons R) {a a' : α} {b b' : β} (h : BiImp R a b) (h' : BiImp R a' b') :
     BiImp R (aᶜ ⊓ a') (bᶜ ⊓ b') := by
   -- `¬λ ∧ λ' ⇒⋆ λ' ⇒⋆ η' ⇒⋆ tⱼ` and `η ⇒⋆ λ ⇒ ¬(¬λ ∧ λ')`, so I5 gives `¬λ ∧ λ' ⇒⋆ ¬η`.
-  have h1 : R (inl ↑(aᶜ ⊓ a')) (inr ↑bᶜ) := hR.1.neg _ _
+  have h1 : R (inl ↑(aᶜ ⊓ a')) (inr ↑bᶜ) := hN.1.neg _ _
     (hR.1.trans (le_rel hR inf_le_right) (hR.1.trans h'.1 (le_rel₂ hR le_top)))
     (hR.1.trans h.2 (le_rel hR (by simp)))
-  have h2 : R (inr ↑(bᶜ ⊓ b')) (inl ↑aᶜ) := hR.2.neg _ _
+  have h2 : R (inr ↑(bᶜ ⊓ b')) (inl ↑aᶜ) := hN.2.neg _ _
     (hR.1.trans (le_rel₂ hR inf_le_right) (hR.1.trans h'.2 (le_rel hR le_top)))
     (hR.1.trans h.1 (le_rel₂ hR (by simp)))
   exact ⟨rel_inf hR h1 (hR.1.trans (le_rel hR inf_le_right) h'.1),
@@ -865,8 +895,9 @@ lemma sSup_perfect : sSup (perfect R) ∈ perfect R := by
 
 /-- **Proposition 5**, second part: if `L₁` is complete and some `λ ≠ f₁` is perfectly
 translatable, then `perfect R` with the inherited operations is a Boolean algebra `γ`, and the
-inclusion `ε₁` and `ε₂ λ = η_λ` make it a common language (Definition 2), with `ε₁ x ⇔⋆ ε₂ x`. -/
-theorem prop5_common (hnt : ∃ a ∈ perfect R, a ≠ ⊥) :
+inclusion `ε₁` and `ε₂ λ = η_λ` make it a common language (Definition 2), with `ε₁ x ⇔⋆ ε₂ x`.
+Closure under relative negation uses I5 (`hN`). -/
+theorem prop5_common (hN : NegCons R) (hnt : ∃ a ∈ perfect R, a ≠ ⊥) :
     ∃ (γ : Type u) (_ : BooleanAlgebra γ) (ε₁ : RelEmb γ α) (ε₂ : RelEmb γ β),
       Nontrivial γ ∧ ∀ x, BiImp R (ε₁ x) (ε₂ x) := by
   classical
@@ -875,7 +906,7 @@ theorem prop5_common (hnt : ∃ a ∈ perfect R, a ≠ ⊥) :
   have hi : ∀ x ∈ L, ∀ y ∈ L, x ⊓ y ∈ L := fun _ ⟨_, hx⟩ _ ⟨_, hy⟩ => ⟨_, hx.inf hR hy⟩
   have hs : ∀ x ∈ L, ∀ y ∈ L, x ⊔ y ∈ L := fun _ ⟨_, hx⟩ _ ⟨_, hy⟩ => ⟨_, hx.sup hR hy⟩
   have hd : ∀ x ∈ L, ∀ y ∈ L, x \ y ∈ L := fun _ ⟨_, hx⟩ _ ⟨_, hy⟩ => by
-    rw [sdiff_eq, inf_comm]; exact ⟨_, hy.sdiff hR hx⟩
+    rw [sdiff_eq, inf_comm]; exact ⟨_, hy.sdiff hR hN hx⟩
   -- `L` with the inherited `⊔, ⊓, ⊥, \` and top `⋁L` is a Boolean algebra
   let _ : Max L := ⟨fun x y => ⟨x ⊔ y, hs _ x.2 _ y.2⟩⟩
   let _ : Min L := ⟨fun x y => ⟨x ⊓ y, hi _ x.2 _ y.2⟩⟩
@@ -895,7 +926,7 @@ theorem prop5_common (hnt : ∃ a ∈ perfect R, a ≠ ⊥) :
   refine ⟨L, inferInstance, ⟨Subtype.val, fun _ _ => rfl, hval, Subtype.val_injective⟩,
     ⟨ε₂, fun x y => ((hε₂ x).inf hR (hε₂ y)).unique hR (hε₂ (x ⊓ y)) |>.symm, fun x y => ?_,
       fun x y he => Subtype.ext ((hε₂ x).inj hR (he ▸ hε₂ y))⟩, ?_, hε₂⟩
-  · exact ((hε₂ x).sdiff hR (hε₂ y)).unique hR (by rw [← hval]; exact hε₂ (xᶜ ⊓ y)) |>.symm
+  · exact ((hε₂ x).sdiff hR hN (hε₂ y)).unique hR (by rw [← hval]; exact hε₂ (xᶜ ⊓ y)) |>.symm
   · obtain ⟨a, ha, hne⟩ := hnt
     exact ⟨⟨a, ha⟩, ⊥, fun he => hne (congrArg Subtype.val he)⟩
 
@@ -1011,12 +1042,15 @@ lemma postulates_toRel (h : P.Axioms) : Postulates P.toRel where
   top := ⟨h.2.1.refl _ _, h.2.1.refl _ _⟩
   inf := h.2.2.2.conn_inf
   sup := h.2.2.2.conn_sup
-  neg := h.2.2.1.neg
+
+lemma negCons₁₂_toRel (h : P.Axioms) : NegCons₁₂ P.toRel := ⟨h.2.2.1.neg⟩
 
 /-- **Proposition 6** (⇒): P1–P7 imply I1–I5 for the relation of Definition 4. -/
-theorem prop6_1 (h : P.Axioms) : CrossImp P.toRel :=
-  ⟨postulates_toRel h, by
-    rw [swapRel_toRel]; exact postulates_toRel ⟨h.2.1, h.1, h.2.2.2, h.2.2.1⟩⟩
+theorem prop6_1 (h : P.Axioms) : CrossImp P.toRel ∧ NegCons P.toRel :=
+  ⟨⟨postulates_toRel h, by
+    rw [swapRel_toRel]; exact postulates_toRel ⟨h.2.1, h.1, h.2.2.2, h.2.2.1⟩⟩,
+    ⟨negCons₁₂_toRel h, by
+    rw [swapRel_toRel]; exact negCons₁₂_toRel ⟨h.2.1, h.1, h.2.2.2, h.2.2.1⟩⟩⟩
 
 /-! ### Proposition 6 (⇐) -/
 
@@ -1063,7 +1097,7 @@ lemma basic_ofRel : (ofRel R).Basic where
     rw [ofRel_swap, sure_ofRel hR.swap] at h; rw [sure_ofRel hR] at h'
     exact (hR.ext₂ _ _).1 (hR.1.trans h' (by simpa [swapRel] using h))
 
-lemma extra_ofRel : (ofRel R).Extra where
+lemma extra_ofRel (hN : NegCons₁₂ R) : (ofRel R).Extra where
   bound a := (sure_ofRel hR).2 (hR.1.trans (show R (inr ⊥) (inl ⊥) from hR.2.bot)
     ((hR.1.ext _ _).2 bot_le))
   conn_inf η H m hm hH := (sure_ofRel hR).2 (hR.2.inf η H m hm fun x hx => (sure_ofRel hR).1 (hH x hx))
@@ -1072,14 +1106,14 @@ lemma extra_ofRel : (ofRel R).Extra where
     exact hR.2.sup η H m hm hH
   neg a b h1 h2 := by
     simp only [ofRel_swap, sure_ofRel hR.swap, sure_ofRel hR] at *
-    exact hR.1.neg a b h1 h2
+    exact hN.neg a b h1 h2
 
 /-- **Proposition 6** (⇐): if `⇒⋆` satisfies I1–I5, the preferences `ofRel ⇒⋆` satisfy P1–P7
 and induce `⇒⋆` via Definition 4. -/
-theorem prop6_2 : (ofRel R).Axioms ∧ (ofRel R).toRel = R := by
-  refine ⟨⟨basic_ofRel hR, ?_, extra_ofRel hR, ?_⟩, ?_⟩
+theorem prop6_2 (hN : NegCons R) : (ofRel R).Axioms ∧ (ofRel R).toRel = R := by
+  refine ⟨⟨basic_ofRel hR, ?_, extra_ofRel hR hN.1, ?_⟩, ?_⟩
   · rw [ofRel_swap]; exact basic_ofRel hR.swap
-  · rw [ofRel_swap]; exact extra_ofRel hR.swap
+  · rw [ofRel_swap]; exact extra_ofRel hR.swap hN.2
   · funext x y
     cases x <;> cases y <;> simp only [toRel]
     · exact propext (hR.1.ext _ _).symm
