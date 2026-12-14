@@ -314,38 +314,85 @@ end Theorem2
 section StateSpace
 
 open Set
-/-! ### Embeddings that preserve `∧` and relative negation (Definitions 1–3) -/
+/-! ### Boolean embeddings into a relativization (Definitions 1–3) -/
 
-/-- A map `ε : γ → α` of Boolean algebras with `ε (x ∧ y) = ε x ∧ ε y` and
-`ε (¬x ∧ y) = ¬ε x ∧ ε y`. These are the maps of Definitions 1 (`vᵢ : LLᵢ → 2^Ω`),
-2 (`εᵢ`) and 3 (`πᵢ`). The paper asks only that they be non-constant; we ask injectivity,
-which the remark after Definition 1 and Remarks 2–3 need (see `nonconst_not_enough`). -/
+/-- A Boolean embedding of `γ` into the relativization `α|_κ = {x ∈ α | x ≤ κ}` of `α` to some
+`κ ∈ α`: an injective bounded lattice homomorphism `γ → Set.Iic κ`. As `γ` and `α|_κ` are Boolean
+algebras (the latter with top `κ` and complement `x ↦ xᶜ ⊓ κ`), this is an injective homomorphism
+of Boolean algebras. These are the maps of Definitions 1 (`vᵢ : LLᵢ → 2^{Ωᵢ}`, with `α = 2^Ω` and
+`κ = Ωᵢ`), 2 (`εᵢ : LL → LLᵢ|_{κᵢ}`) and 3 (`πᵢ : LLᵢ → LL|_{κᵢ}`). -/
 structure RelEmb (γ α : Type*) [BooleanAlgebra γ] [BooleanAlgebra α] where
-  toFun : γ → α
-  map_inf : ∀ x y, toFun (x ⊓ y) = toFun x ⊓ toFun y
-  map_sdiff : ∀ x y, toFun (xᶜ ⊓ y) = (toFun x)ᶜ ⊓ toFun y
-  inj : Function.Injective toFun
-
-/-- "Non-constant" is not enough for Remarks 2–3: `Prod.fst : 2² → 2` preserves `∧` and relative
-negation and is non-constant, yet `(0,1) ⇏ ⊥` while `fst (0,1) ⇒ fst ⊥`. -/
-lemma nonconst_not_enough :
-    (∀ x y : Bool × Bool, (x ⊓ y).1 = x.1 ⊓ y.1 ∧ (xᶜ ⊓ y).1 = x.1ᶜ ⊓ y.1) ∧
-      (⊥ : Bool × Bool).1 ≠ (⊤ : Bool × Bool).1 ∧
-      (false, true).1 ≤ (⊥ : Bool × Bool).1 ∧ ¬ (false, true) ≤ (⊥ : Bool × Bool) :=
-  ⟨fun _ _ => ⟨rfl, rfl⟩, by decide, le_rfl, fun h => absurd h.2 (by decide)⟩
+  /-- the top `κ` of the relativization `α|_κ` -/
+  κ : α
+  /-- the homomorphism `γ → α|_κ` -/
+  hom : BoundedLatticeHom γ (Iic κ)
+  inj : Function.Injective hom
 
 namespace RelEmb
 
 variable {γ α : Type*} [BooleanAlgebra γ] [BooleanAlgebra α] (ε : RelEmb γ α)
 
+/-- The underlying map `γ → α`. -/
+def toFun : γ → α := fun x => (ε.hom x : α)
+
 instance : CoeFun (RelEmb γ α) fun _ => γ → α := ⟨toFun⟩
+
+lemma injective : Function.Injective ε := fun _ _ h => ε.inj (Subtype.ext h)
+lemma le_κ (x : γ) : ε x ≤ ε.κ := (ε.hom x).2
+lemma map_top : ε ⊤ = ε.κ := congrArg Subtype.val (TopHomClass.map_top ε.hom)
+lemma map_bot : ε ⊥ = ⊥ := congrArg Subtype.val (BotHomClass.map_bot ε.hom)
+lemma map_inf (x y : γ) : ε (x ⊓ y) = ε x ⊓ ε y := congrArg Subtype.val (InfHomClass.map_inf ε.hom x y)
+lemma map_sup (x y : γ) : ε (x ⊔ y) = ε x ⊔ ε y := congrArg Subtype.val (SupHomClass.map_sup ε.hom x y)
+
+/-- `ε (¬x) = ¬ε x ∧ κ`: `ε` sends complements to complements in `α|_κ`. -/
+lemma map_compl (x : γ) : ε xᶜ = (ε x)ᶜ ⊓ ε ⊤ := by
+  have h1 : ε xᶜ ⊓ ε x = ⊥ := by rw [← map_inf, compl_inf_self, map_bot]
+  have h2 : ε x ⊔ ε xᶜ = ε ⊤ := by rw [← map_sup, sup_compl_eq_top]
+  rw [← h2, inf_sup_left, compl_inf_self, bot_sup_eq, eq_comm, inf_eq_right]
+  exact le_compl_iff_disjoint_right.2 (disjoint_iff.2 h1)
+
+/-- `ε` preserves relative negation: `ε (¬x ∧ y) = ¬ε x ∧ ε y`. -/
+lemma map_sdiff (x y : γ) : ε (xᶜ ⊓ y) = (ε x)ᶜ ⊓ ε y := by
+  rw [map_inf, map_compl, inf_assoc, map_top, inf_eq_right.2 (ε.le_κ y)]
 
 /-- Remarks 2–3 (and the remark after Definition 1): `ε` preserves and reflects `⇒`. -/
 lemma le_iff {x y : γ} : ε x ≤ ε y ↔ x ≤ y :=
-  ⟨fun h => inf_eq_left.1 (ε.inj (by rw [ε.map_inf]; exact inf_eq_left.2 h)),
+  ⟨fun h => inf_eq_left.1 (ε.injective (by rw [ε.map_inf]; exact inf_eq_left.2 h)),
     fun h => by rw [← inf_eq_left.2 h, ε.map_inf]; exact inf_le_right⟩
 
-lemma map_compl (x : γ) : ε xᶜ = (ε x)ᶜ ⊓ ε ⊤ := by simpa using ε.map_sdiff x ⊤
+/-- The Boolean embedding into `α|_{f ⊤}` given by an injective `f : γ → α` that preserves `∧` and
+relative negation (the converse direction of `exists_iff`). -/
+def ofInfSdiff (f : γ → α) (hinf : ∀ x y, f (x ⊓ y) = f x ⊓ f y)
+    (hsdiff : ∀ x y, f (xᶜ ⊓ y) = (f x)ᶜ ⊓ f y) (hinj : Function.Injective f) : RelEmb γ α :=
+  have hmono : ∀ {x y : γ}, x ≤ y → f x ≤ f y := fun h => by
+    rw [← inf_eq_left.2 h, hinf]; exact inf_le_right
+  have hsup : ∀ x y, f (x ⊔ y) = f x ⊔ f y := fun x y =>
+    le_antisymm
+      (calc f (x ⊔ y) = (f x ⊓ f (x ⊔ y)) ⊔ ((f x)ᶜ ⊓ f (x ⊔ y)) := by
+              rw [← inf_sup_right, sup_compl_eq_top, top_inf_eq]
+        _ ≤ f x ⊔ f y := by
+              rw [← hsdiff, inf_sup_left, compl_inf_self, bot_sup_eq]
+              exact sup_le_sup inf_le_left (hmono inf_le_right))
+      (sup_le (hmono le_sup_left) (hmono le_sup_right))
+  { κ := f ⊤
+    hom :=
+      { toFun := fun x => ⟨f x, hmono le_top⟩
+        map_sup' := fun x y => Subtype.ext (hsup x y)
+        map_inf' := fun x y => Subtype.ext (hinf x y)
+        map_top' := rfl
+        map_bot' := Subtype.ext (by simpa using hsdiff ⊤ ⊤) }
+    inj := fun _ _ h => hinj (congrArg Subtype.val h) }
+
+lemma coe_ofInfSdiff (f : γ → α) (hinf hsdiff hinj) :
+    ⇑(ofInfSdiff f hinf hsdiff hinj) = f := rfl
+
+/-- The remark after Definitions 1–3: an injective `f : γ → α` is a Boolean embedding into
+`α|_{f ⊤}` iff it preserves `∧` and relative negation, `f (¬x ∧ y) = ¬f x ∧ f y`. -/
+theorem exists_iff {f : γ → α} (hf : Function.Injective f) :
+    (∃ ε : RelEmb γ α, ⇑ε = f) ↔
+      (∀ x y, f (x ⊓ y) = f x ⊓ f y) ∧ ∀ x y, f (xᶜ ⊓ y) = (f x)ᶜ ⊓ f y :=
+  ⟨by rintro ⟨ε, rfl⟩; exact ⟨ε.map_inf, ε.map_sdiff⟩,
+    fun ⟨h1, h2⟩ => ⟨ofInfSdiff f h1 h2 hf, rfl⟩⟩
 
 /-- Extension to `LS`, with `∗ ↦ ∗`. -/
 def ext : WithTop γ → WithTop α := WithTop.map ε
@@ -356,9 +403,18 @@ lemma ext_le_ext {x y : WithTop γ} : ε.ext x ≤ ε.ext y ↔ x ≤ y := WithT
 
 end RelEmb
 
-/-- A presentation `vᵢ : LLᵢ → 2^Ω`; a joint state-space is a pair of these (Definition 1).
-Here `(v a)ᶜ ⊓ v a' = v a' \ v a`. -/
-abbrev Presentation (α Ω : Type*) [BooleanAlgebra α] := RelEmb α (Set Ω)
+/-- Injectivity cannot be weakened to non-constancy in `RelEmb.exists_iff` (or Remarks 2–3):
+`Prod.fst : 2² → 2` preserves `∧` and relative negation and is non-constant, yet `(0,1) ⇏ ⊥` while
+`fst (0,1) ⇒ fst ⊥`. -/
+lemma nonconst_not_enough :
+    (∀ x y : Bool × Bool, (x ⊓ y).1 = x.1 ⊓ y.1 ∧ (xᶜ ⊓ y).1 = x.1ᶜ ⊓ y.1) ∧
+      (⊥ : Bool × Bool).1 ≠ (⊤ : Bool × Bool).1 ∧
+      (false, true).1 ≤ (⊥ : Bool × Bool).1 ∧ ¬ (false, true) ≤ (⊥ : Bool × Bool) :=
+  ⟨fun _ _ => ⟨rfl, rfl⟩, by decide, le_rfl, fun h => absurd h.2 (by decide)⟩
+
+/-- The maps `vᵢ : LLᵢ → 2^{Ωᵢ}` of a joint state-space (Definition 1): Boolean embeddings into
+`2^Ω` relativized to `Ωᵢ = vᵢ tᵢ ⊆ Ω` (the field `κ`). -/
+abbrev StateEmb (α Ω : Type*) [BooleanAlgebra α] := RelEmb α (Set Ω)
 
 /-! ### Semantic translation and Proposition 3 -/
 
@@ -368,7 +424,7 @@ variable {α β Ω : Type*} [BooleanAlgebra α] [BooleanAlgebra β]
 `v₂ (T⁻₁₂ λ)` is the largest member of `Σ₂* = Σ₂ ∪ {∗}` below `E` (so it equals
 `⋃{F ∈ Σ₂ | F ⊆ E}`, and this union lies in `Σ₂`), and `v₂ (T⁺₁₂ λ)` is the smallest member of
 `Σ₂*` above `E` (so it equals `⋂{F ∈ Σ₂ | E ⊆ F}`, with `⋂∅ = ∗`). -/
-def IsApprox (v₁ : Presentation α Ω) (v₂ : Presentation β Ω) (T : Translation α β) : Prop :=
+def IsApprox (v₁ : StateEmb α Ω) (v₂ : StateEmb β Ω) (T : Translation α β) : Prop :=
   ∀ x, IsGreatest {F ∈ range v₂.ext | F ≤ v₁.ext x} (v₂.ext (T.inn x)) ∧
     IsLeast {F ∈ range v₂.ext | v₁.ext x ≤ F} (v₂.ext (T.out x))
 
@@ -387,7 +443,7 @@ lemma isLeast_range_iff (he : ∀ {y y'}, e y ≤ e y' ↔ y ≤ y') {c : C} {b 
 
 end OrderEmb
 
-variable {v₁ : Presentation α Ω} {v₂ : Presentation β Ω} {T : Translation α β} {R : XRel α β}
+variable {v₁ : StateEmb α Ω} {v₂ : StateEmb β Ω} {T : Translation α β} {R : XRel α β}
 
 /-- Unfolding `IsApprox`: `v₂(η) ⊆ v₁(λ) ↔ η ⇒ T⁻λ` and `v₁(λ) ⊆ v₂(η) ↔ T⁺λ ⇒ η`, on `LS`. -/
 lemma isApprox_iff : IsApprox v₁ v₂ T ↔ (∀ x y, v₂.ext y ≤ v₁.ext x ↔ y ≤ T.inn x) ∧
@@ -702,7 +758,7 @@ open Translation
 /-- Theorem 4, `(2) ⇒ (3)`: the canonical joint state-space of states. -/
 theorem theorem4_23 {α β : Type u} [BooleanAlgebra α] [BooleanAlgebra β] {T : Translation α β}
     {R : XRel α β} (hR : CrossImp R) (hN : NegCons R) (h : Rep R T) :
-    ∃ (Ω : Type u) (v₁ : Presentation α Ω) (v₂ : Presentation β Ω),
+    ∃ (Ω : Type u) (v₁ : StateEmb α Ω) (v₂ : StateEmb β Ω),
       IsApprox v₁ v₂ T ∧ IsApprox v₂ v₁ T.swap := by
   -- events `ev z = {ω | z ∈ ω}` for `z ∈ LL₁ ∪ LL₂`
   let ev : α ⊕ β → Set {ω // IsState R ω} := fun z => {ω | emb z ∈ ω.1}
@@ -717,19 +773,20 @@ theorem theorem4_23 {α β : Type u} [BooleanAlgebra α] [BooleanAlgebra β] {T 
       exact h2 (by simpa [ev] using H (a := ⟨_, hω.swap⟩) (by simpa [ev] using h1))
   have inj : ∀ z z', ev z = ev z' → R (emb z) (emb z') ∧ R (emb z') (emb z) := fun z z' he =>
     ⟨(key z z').2 he.le, (key z' z).2 he.ge⟩
-  -- the canonical presentations `vᵢ λ = {ω | λ ∈ ω}`
-  let v₁ : Presentation α {ω // IsState R ω} :=
-    ⟨fun a => ev (inl a), fun a a' => Set.ext fun ω => ω.2.ultra₁.inf a a',
-      fun a a' => Set.ext fun ω => (ω.2.ultra₁.sdiff a a').trans and_comm, fun a a' he =>
+  -- the canonical embeddings `vᵢ λ = {ω | λ ∈ ω}`, into `2^{Ωᵢ}` with `Ωᵢ = vᵢ tᵢ`
+  -- (built from `∧` and relative negation, as in the remark after Definition 1)
+  let v₁ : StateEmb α {ω // IsState R ω} :=
+    RelEmb.ofInfSdiff (fun a => ev (inl a)) (fun a a' => Set.ext fun ω => ω.2.ultra₁.inf a a')
+      (fun a a' => Set.ext fun ω => (ω.2.ultra₁.sdiff a a').trans and_comm) fun a a' he =>
       have h := inj _ _ he
       le_antisymm (WithTop.coe_le_coe.1 ((hR.1.ext _ _).1 h.1))
-        (WithTop.coe_le_coe.1 ((hR.1.ext _ _).1 h.2))⟩
-  let v₂ : Presentation β {ω // IsState R ω} :=
-    ⟨fun b => ev (inr b), fun b b' => Set.ext fun ω => ω.2.ultra₂.inf b b',
-      fun b b' => Set.ext fun ω => (ω.2.ultra₂.sdiff b b').trans and_comm, fun b b' he =>
+        (WithTop.coe_le_coe.1 ((hR.1.ext _ _).1 h.2))
+  let v₂ : StateEmb β {ω // IsState R ω} :=
+    RelEmb.ofInfSdiff (fun b => ev (inr b)) (fun b b' => Set.ext fun ω => ω.2.ultra₂.inf b b')
+      (fun b b' => Set.ext fun ω => (ω.2.ultra₂.sdiff b b').trans and_comm) fun b b' he =>
       have h := inj _ _ he
       le_antisymm (WithTop.coe_le_coe.1 ((hR.ext₂ _ _).1 h.1))
-        (WithTop.coe_le_coe.1 ((hR.ext₂ _ _).1 h.2))⟩
+        (WithTop.coe_le_coe.1 ((hR.ext₂ _ _).1 h.2))
   -- conclude with Proposition 3
   exact ⟨_, v₁, v₂, (prop3 hR h).1 fun a b => ⟨key (inr b) (inl a), key (inl a) (inr b)⟩⟩
 
@@ -739,7 +796,7 @@ theorem theorem4_23 {α β : Type u} [BooleanAlgebra α] [BooleanAlgebra β] {T 
 Completeness of the languages is not needed. -/
 theorem theorem4 {α β : Type u} [BooleanAlgebra α] [BooleanAlgebra β] (T : Translation α β) :
     (T.Consistent ∧ T.RDual ↔ ∃ R, CrossImp R ∧ NegCons R ∧ Rep R T) ∧
-    (T.Consistent ∧ T.RDual ↔ ∃ (Ω : Type u) (v₁ : Presentation α Ω) (v₂ : Presentation β Ω),
+    (T.Consistent ∧ T.RDual ↔ ∃ (Ω : Type u) (v₁ : StateEmb α Ω) (v₂ : StateEmb β Ω),
       IsApprox v₁ v₂ T ∧ IsApprox v₂ v₁ T.swap) := by
   refine ⟨⟨fun h => ⟨_, crossImp_toRel h.1, negCons_toRel h.1 h.2, rep_toRel h.1⟩,
       fun ⟨R, hR, hN, h⟩ => ⟨h.consistent hR, rdual₁₂_of_rep hR hN h,
@@ -895,7 +952,8 @@ lemma sSup_perfect : sSup (perfect R) ∈ perfect R := by
 
 /-- **Proposition 5**, second part: if `L₁` is complete and some `λ ≠ f₁` is perfectly
 translatable, then `perfect R` with the inherited operations is a Boolean algebra `γ`, and the
-inclusion `ε₁` and `ε₂ λ = η_λ` make it a common language (Definition 2), with `ε₁ x ⇔⋆ ε₂ x`.
+inclusion `ε₁` and `ε₂ λ = η_λ` make it a common language (Definition 2: non-constant, as `γ` is
+nontrivial, Boolean embeddings into `LL₁|_{⋁L}` and `LL₂|_{η_{⋁L}}`), with `ε₁ x ⇔⋆ ε₂ x`.
 Closure under relative negation uses I5 (`hN`). -/
 theorem prop5_common (hN : NegCons R) (hnt : ∃ a ∈ perfect R, a ≠ ⊥) :
     ∃ (γ : Type u) (_ : BooleanAlgebra γ) (ε₁ : RelEmb γ α) (ε₂ : RelEmb γ β),
@@ -923,9 +981,9 @@ theorem prop5_common (hN : NegCons R) (hnt : ∃ a ∈ perfect R, a ≠ ⊥) :
   -- `ε₂ λ = η_λ`
   let ε₂ : L → β := fun x => Classical.choose x.2
   have hε₂ : ∀ x : L, BiImp R x (ε₂ x) := fun x => Classical.choose_spec x.2
-  refine ⟨L, inferInstance, ⟨Subtype.val, fun _ _ => rfl, hval, Subtype.val_injective⟩,
-    ⟨ε₂, fun x y => ((hε₂ x).inf hR (hε₂ y)).unique hR (hε₂ (x ⊓ y)) |>.symm, fun x y => ?_,
-      fun x y he => Subtype.ext ((hε₂ x).inj hR (he ▸ hε₂ y))⟩, ?_, hε₂⟩
+  refine ⟨L, inferInstance, RelEmb.ofInfSdiff Subtype.val (fun _ _ => rfl) hval Subtype.val_injective,
+    RelEmb.ofInfSdiff ε₂ (fun x y => ((hε₂ x).inf hR (hε₂ y)).unique hR (hε₂ (x ⊓ y)) |>.symm)
+      (fun x y => ?_) (fun x y he => Subtype.ext ((hε₂ x).inj hR (he ▸ hε₂ y))), ?_, hε₂⟩
   · exact ((hε₂ x).sdiff hR hN (hε₂ y)).unique hR (by rw [← hval]; exact hε₂ (xᶜ ⊓ y)) |>.symm
   · obtain ⟨a, ha, hne⟩ := hnt
     exact ⟨⟨a, ha⟩, ⊥, fun he => hne (congrArg Subtype.val he)⟩
@@ -1143,4 +1201,5 @@ open Translation in
 #print axioms Prefs.prop6_1
 #print axioms Prefs.prop6_2
 #print axioms Prefs.lemma4
+#print axioms RelEmb.exists_iff
 #print axioms nonconst_not_enough
