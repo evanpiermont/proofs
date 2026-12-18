@@ -7,11 +7,13 @@ import Mathlib.Order.PrimeSeparator
 # Lean formalization of *Do You Know What I Mean?*
 
 Single-file version. Sections follow the paper:
-1. Sections 2–3: `⇒⋆` and I1–I4, translations and C1–C2, Lemma 1, Proposition 1
+1. Sections 3–4: `⇒⋆` and I1–I4, tuples of translation operators, C1–C2 and translations,
+   Lemma 1, Proposition 1
 2. Theorem 2
-3. Section 4: joint state-spaces, Proposition 3, I5 and C3, Lemmas 2–3, Theorem 4
-4. Section 5: Proposition 5 (common language)
-5. Appendix: Definition 4, Lemmas 4–6, Proposition 6
+3. Section 5: joint state-spaces and semantic translations (Definitions 1–2), Proposition 3,
+   I5 and C3, Lemmas 2–3, Theorem 4
+4. Section 6: Proposition 5 (common language)
+5. Appendix: Definition 5, Lemmas 4–6, Proposition 6
 6. Axiom audit (`#print axioms`)
 
 Conventions.
@@ -21,7 +23,7 @@ Conventions.
   `tᵢ = ↑⊤`, so `λ ⊔ ∗ = ∗` and `λ ⊓ ∗ = λ`; `⊥ : WithTop α` is `fᵢ`.
 * Every postulate is stated in the paper "for `i, j ∈ {1,2}`, `i ≠ j`". We state the
   instance `(i, j) = (1, 2)` once and get `(2, 1)` by applying it to swapped data
-  (`Translation.swap`, `swapRel`, `Prefs.swap`).
+  (`TransOps.swap`, `swapRel`, `Prefs.swap`).
 -/
 
 set_option linter.style.whitespace false
@@ -34,12 +36,12 @@ set_option linter.unusedSectionVars false
 universe u
 
 
-/-! # Sections 2–3: cross-language implication, translation operators, Lemma 1, Proposition 1 -/
+/-! # Sections 3–4: cross-language implication, translation operators, Lemma 1, Proposition 1 -/
 
 section Basic
 variable {α β : Type*}
 
-/-! ### Cross-language implication (Section 2) -/
+/-! ### Cross-language implication (Section 3) -/
 
 /-- A binary relation on `LS₁ ∪ LS₂`; the primitive `⇒⋆`. -/
 abbrev XRel (α β : Type*) := WithTop α ⊕ WithTop β → WithTop α ⊕ WithTop β → Prop
@@ -90,10 +92,11 @@ lemma CrossImp.not_top_coe {R : XRel α β} (h : CrossImp R) (a : α) : ¬ R (in
 lemma CrossImp.not_top_coe' {R : XRel α β} (h : CrossImp R) (b : β) : ¬ R (inl ⊤) (inr b) :=
   fun hr => WithTop.not_top_le_coe b ((h.ext₂ _ _).1 (h.1.trans h.2.top hr))
 
-/-! ### Translation operators (Section 3) -/
+/-! ### Translation operators (Section 4) -/
 
-/-- A translation `T = ⟨T⁻₁₂, T⁺₁₂, T⁻₂₁, T⁺₂₁⟩`. -/
-structure Translation (α β : Type*) where
+/-- A tuple `T = ⟨T⁻₁₂, T⁺₁₂, T⁻₂₁, T⁺₂₁⟩` of translation operators; it is a (syntactic)
+translation when it satisfies C1–C2 (`IsTranslation`). -/
+structure TransOps (α β : Type*) where
   /-- inner translation `T⁻₁₂` -/
   inn : WithTop α → WithTop β
   /-- outer translation `T⁺₁₂` -/
@@ -103,26 +106,26 @@ structure Translation (α β : Type*) where
   /-- outer translation `T⁺₂₁` -/
   out' : WithTop β → WithTop α
 
-namespace Translation
+namespace TransOps
 
 /-- Relabel the agents `1 ↔ 2`. -/
-def swap (T : Translation α β) : Translation β α := ⟨T.inn', T.out', T.inn, T.out⟩
+def swap (T : TransOps α β) : TransOps β α := ⟨T.inn', T.out', T.inn, T.out⟩
 
-@[simp] lemma swap_swap (T : Translation α β) : T.swap.swap = T := rfl
+@[simp] lemma swap_swap (T : TransOps α β) : T.swap.swap = T := rfl
 
 /-- C1 and C2 for `(i, j) = (1, 2)` (the hypotheses of Proposition 1). -/
-structure GalApprox (T : Translation α β) : Prop where
+structure GalApprox (T : TransOps α β) : Prop where
   /-- C1 (Galois): `η ⇒ⱼ T⁻ᵢⱼ λ ↔ T⁺ⱼᵢ η ⇒ᵢ λ`, i.e. `(T⁺ⱼᵢ, T⁻ᵢⱼ)` is a Galois connection. -/
   galois : GaloisConnection T.out' T.inn
   /-- C2 (Approximation). -/
   approx : ∀ x, T.inn x ≤ T.out x
 
-/-- A translation is consistent if C1–C2 hold for `(1,2)` and `(2,1)`. -/
-def Consistent (T : Translation α β) : Prop := T.GalApprox ∧ T.swap.GalApprox
+/-- `T` is a (syntactic) translation: C1–C2 hold for `(1,2)` and `(2,1)`. -/
+def IsTranslation (T : TransOps α β) : Prop := T.GalApprox ∧ T.swap.GalApprox
 
-lemma Consistent.swap {T : Translation α β} (h : T.Consistent) : T.swap.Consistent := ⟨h.2, h.1⟩
+lemma IsTranslation.swap {T : TransOps α β} (h : T.IsTranslation) : T.swap.IsTranslation := ⟨h.2, h.1⟩
 
-variable {T : Translation α β}
+variable {T : TransOps α β}
 
 /-! #### Lemma 1 and Proposition 1 -/
 
@@ -182,19 +185,19 @@ theorem prop1_ii (h : T.GalApprox) (h' : T.swap.GalApprox) :
     (T.out ⊥ = ⊥ ∧ T.out ⊤ = ⊤) ∧ Monotone T.out ∧ ∀ x x', T.out (x ⊔ x') = T.out x ⊔ T.out x' :=
   ⟨⟨out_bot h', out_top h⟩, out_mono h', out_sup h'⟩
 
-end Translation
+end TransOps
 
 end Basic
 
 
-/-! # Theorem 2: consistent translations ↔ cross-language implications -/
+/-! # Theorem 2: translations ↔ cross-language implications -/
 
 section Theorem2
 variable {α β : Type*} [BooleanAlgebra α] [BooleanAlgebra β]
 
-namespace Translation
+namespace TransOps
 
-variable {T : Translation α β} {R : XRel α β}
+variable {T : TransOps α β} {R : XRel α β}
 
 /-- `(⋆⁻)` and `(⋆⁺)` for `(i,j) = (1,2)`: `η ⇒⋆ λ ↔ η ⇒ⱼ T⁻ᵢⱼ λ` and `λ ⇒⋆ η ↔ T⁺ᵢⱼ λ ⇒ⱼ η`.
 
@@ -202,14 +205,14 @@ The paper states these only for `λ ∈ LLᵢ`, `η ∈ LLⱼ`, but its proof of
 them on `LS` (e.g. C1 is required for `λ = ∗`). With `(⋆)` restricted to `LL` the
 implication `(2) ⇒ (1)` fails: nothing then forces `T⁻ᵢⱼ ∗ = ∗`, which C1 does force.
 We state them on `LS`. -/
-structure Represents (R : XRel α β) (T : Translation α β) : Prop where
+structure Represents (R : XRel α β) (T : TransOps α β) : Prop where
   /-- `(⋆⁻)` -/
   inner : ∀ x y, R (inr y) (inl x) ↔ y ≤ T.inn x
   /-- `(⋆⁺)` -/
   outer : ∀ x y, R (inl x) (inr y) ↔ T.out x ≤ y
 
 /-- `(⋆⁻)` and `(⋆⁺)` for both `(1,2)` and `(2,1)`. -/
-def Rep (R : XRel α β) (T : Translation α β) : Prop :=
+def Rep (R : XRel α β) (T : TransOps α β) : Prop :=
   Represents R T ∧ Represents (swapRel R) T.swap
 
 lemma Rep.swap (h : Rep R T) : Rep (swapRel R) T.swap := ⟨h.2, by simpa using h.1⟩
@@ -233,7 +236,7 @@ lemma galApprox_of_rep (hR : CrossImp R) (h : Rep R T) : T.GalApprox := by
 
 /-- The relation defined from `T` in the proof of `(1) ⇒ (2)`: `≤` within languages,
 `(⋆⁺)` from `1` to `2` and `(⋆⁻)` from `2` to `1`. -/
-def toRel (T : Translation α β) : XRel α β
+def toRel (T : TransOps α β) : XRel α β
   | inl x, inl x' => x ≤ x'
   | inr y, inr y' => y ≤ y'
   | inl x, inr y => T.out x ≤ y
@@ -241,13 +244,13 @@ def toRel (T : Translation α β) : XRel α β
 
 /-- "That `⇒⋆` is well defined is precisely the content of C1": the relation built from
 `T.swap` is the relabelled one. -/
-lemma swapRel_toRel (h : T.Consistent) : swapRel T.toRel = T.swap.toRel := by
+lemma swapRel_toRel (h : T.IsTranslation) : swapRel T.toRel = T.swap.toRel := by
   funext x y
   cases x <;> cases y <;> simp only [swapRel, Sum.swap_inl, Sum.swap_inr, toRel, swap]
   · exact propext (h.1.galois _ _).symm
   · exact propext (h.2.galois _ _)
 
-lemma postulates_toRel (h : T.Consistent) : Postulates T.toRel where
+lemma postulates_toRel (h : T.IsTranslation) : Postulates T.toRel where
   ext _ _ := Iff.rfl
   -- I2: the eight cases (the paper lists three; the others are their mirror images).
   trans := by
@@ -269,11 +272,11 @@ lemma postulates_toRel (h : T.Consistent) : Postulates T.toRel where
   inf _ _ _ hm hH := hm.2 fun y hy => hH y hy
   sup _ _ _ hm hH := hm.2 fun y hy => hH y hy
 
-lemma rep_toRel (h : T.Consistent) : Rep T.toRel T :=
+lemma rep_toRel (h : T.IsTranslation) : Rep T.toRel T :=
   ⟨⟨fun _ _ => Iff.rfl, fun _ _ => Iff.rfl⟩,
     by rw [swapRel_toRel h]; exact ⟨fun _ _ => Iff.rfl, fun _ _ => Iff.rfl⟩⟩
 
-lemma crossImp_toRel (h : T.Consistent) : CrossImp T.toRel :=
+lemma crossImp_toRel (h : T.IsTranslation) : CrossImp T.toRel :=
   ⟨postulates_toRel h, by rw [swapRel_toRel h]; exact postulates_toRel h.swap⟩
 
 /-- Uniqueness of `⇒⋆`: I1 fixes it within languages and `(⋆)` across them. -/
@@ -283,14 +286,14 @@ lemma Rep.eq_toRel (hR : CrossImp R) (h : Rep R T) : R = T.toRel := by
   exacts [propext (hR.1.ext _ _), propext (h.1.outer _ _), propext (h.1.inner _ _),
     propext (hR.ext₂ _ _)]
 
-/-- **Theorem 2.** `T` is consistent iff there is a unique `⇒⋆` satisfying I1–I4 and `(⋆±)`. -/
-theorem theorem2 : T.Consistent ↔ ∃! R, CrossImp R ∧ Rep R T := by
+/-- **Theorem 2.** `T` is a translation iff there is a unique `⇒⋆` satisfying I1–I4 and `(⋆±)`. -/
+theorem theorem2 : T.IsTranslation ↔ ∃! R, CrossImp R ∧ Rep R T := by
   constructor
   · exact fun h => ⟨T.toRel, ⟨crossImp_toRel h, rep_toRel h⟩, fun R hR => hR.2.eq_toRel hR.1⟩
   · rintro ⟨R, ⟨hR, h⟩, -⟩
     exact ⟨galApprox_of_rep hR h, galApprox_of_rep hR.swap h.swap⟩
 
-lemma Rep.consistent (hR : CrossImp R) (h : Rep R T) : T.Consistent :=
+lemma Rep.isTranslation (hR : CrossImp R) (h : Rep R T) : T.IsTranslation :=
   theorem2.2 ⟨R, ⟨hR, h⟩, fun _ h' => (h'.2.eq_toRel h'.1).trans (h.eq_toRel hR).symm⟩
 
 /-- **Theorem 2**, formula `(T-from-imp)`: given I1–I2, `(⋆±)` say exactly that `T⁻ᵢⱼ λ` is the
@@ -304,23 +307,23 @@ theorem theorem2_formula (hR : CrossImp R) : Represents R T ↔
     fun H => ⟨fun x _ => ⟨fun hy => (H x).1.2 hy, fun hy => hR.1.trans ((hR.ext₂ _ _).2 hy) (H x).1.1⟩,
       fun x _ => ⟨fun hy => (H x).2.2 hy, fun hy => hR.1.trans (H x).2.1 ((hR.ext₂ _ _).2 hy)⟩⟩⟩
 
-end Translation
+end TransOps
 
 end Theorem2
 
 
-/-! # Section 4: joint state spaces (Proposition 3, Theorem 4, Lemmas 2–3) -/
+/-! # Section 5: joint state spaces (Definitions 1–2, Proposition 3, Theorem 4, Lemmas 2–3) -/
 
 section StateSpace
 
 open Set
-/-! ### Boolean embeddings into a relativization (Definitions 1–3) -/
+/-! ### Boolean embeddings into a relativization (Definitions 1, 3 and 4) -/
 
 /-- A Boolean embedding of `γ` into the relativization `α|_κ = {x ∈ α | x ≤ κ}` of `α` to some
 `κ ∈ α`: an injective bounded lattice homomorphism `γ → Set.Iic κ`. As `γ` and `α|_κ` are Boolean
 algebras (the latter with top `κ` and complement `x ↦ xᶜ ⊓ κ`), this is an injective homomorphism
 of Boolean algebras. These are the maps of Definitions 1 (`vᵢ : LLᵢ → 2^{Ωᵢ}`, with `α = 2^Ω` and
-`κ = Ωᵢ`), 2 (`εᵢ : LL → LLᵢ|_{κᵢ}`) and 3 (`πᵢ : LLᵢ → LL|_{κᵢ}`). -/
+`κ = Ωᵢ`), 3 (`εᵢ : LL → LLᵢ|_{κᵢ}`) and 4 (`πᵢ : LLᵢ → LL|_{κᵢ}`). -/
 structure RelEmb (γ α : Type*) [BooleanAlgebra γ] [BooleanAlgebra α] where
   /-- the top `κ` of the relativization `α|_κ` -/
   κ : α
@@ -355,7 +358,7 @@ lemma map_compl (x : γ) : ε xᶜ = (ε x)ᶜ ⊓ ε ⊤ := by
 lemma map_sdiff (x y : γ) : ε (xᶜ ⊓ y) = (ε x)ᶜ ⊓ ε y := by
   rw [map_inf, map_compl, inf_assoc, map_top, inf_eq_right.2 (ε.le_κ y)]
 
-/-- Remarks 2–3 (and the remark after Definition 1): `ε` preserves and reflects `⇒`. -/
+/-- The remarks after Definitions 1, 3 and 4: `ε` preserves and reflects `⇒`. -/
 lemma le_iff {x y : γ} : ε x ≤ ε y ↔ x ≤ y :=
   ⟨fun h => inf_eq_left.1 (ε.injective (by rw [ε.map_inf]; exact inf_eq_left.2 h)),
     fun h => by rw [← inf_eq_left.2 h, ε.map_inf]; exact inf_le_right⟩
@@ -386,7 +389,7 @@ def ofInfSdiff (f : γ → α) (hinf : ∀ x y, f (x ⊓ y) = f x ⊓ f y)
 lemma coe_ofInfSdiff (f : γ → α) (hinf hsdiff hinj) :
     ⇑(ofInfSdiff f hinf hsdiff hinj) = f := rfl
 
-/-- The remark after Definitions 1–3: an injective `f : γ → α` is a Boolean embedding into
+/-- The remark after Definitions 1, 3 and 4: an injective `f : γ → α` is a Boolean embedding into
 `α|_{f ⊤}` iff it preserves `∧` and relative negation, `f (¬x ∧ y) = ¬f x ∧ f y`. -/
 theorem exists_iff {f : γ → α} (hf : Function.Injective f) :
     (∃ ε : RelEmb γ α, ⇑ε = f) ↔
@@ -403,7 +406,7 @@ lemma ext_le_ext {x y : WithTop γ} : ε.ext x ≤ ε.ext y ↔ x ≤ y := WithT
 
 end RelEmb
 
-/-- Injectivity cannot be weakened to non-constancy in `RelEmb.exists_iff` (or Remarks 2–3):
+/-- Injectivity cannot be weakened to non-constancy in `RelEmb.exists_iff` (or the remarks after Definitions 1, 3 and 4):
 `Prod.fst : 2² → 2` preserves `∧` and relative negation and is non-constant, yet `(0,1) ⇏ ⊥` while
 `fst (0,1) ⇒ fst ⊥`. -/
 lemma nonconst_not_enough :
@@ -420,11 +423,12 @@ abbrev StateEmb (α Ω : Type*) [BooleanAlgebra α] := RelEmb α (Set Ω)
 
 variable {α β Ω : Type*} [BooleanAlgebra α] [BooleanAlgebra β]
 
-/-- `vⱼ ∘ T ∘ vᵢ⁻¹` is the `⟨Σᵢ, Σⱼ⟩` approximation (direction `1 → 2`): for `E = v₁ λ`,
+/-- **Definition 2**: `vⱼ ∘ T ∘ vᵢ⁻¹` is the semantic translation of the joint state-space
+(direction `1 → 2`): for `E = v₁ λ`,
 `v₂ (T⁻₁₂ λ)` is the largest member of `Σ₂* = Σ₂ ∪ {∗}` below `E` (so it equals
 `⋃{F ∈ Σ₂ | F ⊆ E}`, and this union lies in `Σ₂`), and `v₂ (T⁺₁₂ λ)` is the smallest member of
 `Σ₂*` above `E` (so it equals `⋂{F ∈ Σ₂ | E ⊆ F}`, with `⋂∅ = ∗`). -/
-def IsApprox (v₁ : StateEmb α Ω) (v₂ : StateEmb β Ω) (T : Translation α β) : Prop :=
+def IsSemTrans (v₁ : StateEmb α Ω) (v₂ : StateEmb β Ω) (T : TransOps α β) : Prop :=
   ∀ x, IsGreatest {F ∈ range v₂.ext | F ≤ v₁.ext x} (v₂.ext (T.inn x)) ∧
     IsLeast {F ∈ range v₂.ext | v₁.ext x ≤ F} (v₂.ext (T.out x))
 
@@ -443,23 +447,23 @@ lemma isLeast_range_iff (he : ∀ {y y'}, e y ≤ e y' ↔ y ≤ y') {c : C} {b 
 
 end OrderEmb
 
-variable {v₁ : StateEmb α Ω} {v₂ : StateEmb β Ω} {T : Translation α β} {R : XRel α β}
+variable {v₁ : StateEmb α Ω} {v₂ : StateEmb β Ω} {T : TransOps α β} {R : XRel α β}
 
-/-- Unfolding `IsApprox`: `v₂(η) ⊆ v₁(λ) ↔ η ⇒ T⁻λ` and `v₁(λ) ⊆ v₂(η) ↔ T⁺λ ⇒ η`, on `LS`. -/
-lemma isApprox_iff : IsApprox v₁ v₂ T ↔ (∀ x y, v₂.ext y ≤ v₁.ext x ↔ y ≤ T.inn x) ∧
+/-- Unfolding `IsSemTrans`: `v₂(η) ⊆ v₁(λ) ↔ η ⇒ T⁻λ` and `v₁(λ) ⊆ v₂(η) ↔ T⁺λ ⇒ η`, on `LS`. -/
+lemma isSemTrans_iff : IsSemTrans v₁ v₂ T ↔ (∀ x y, v₂.ext y ≤ v₁.ext x ↔ y ≤ T.inn x) ∧
     ∀ x y, v₁.ext x ≤ v₂.ext y ↔ T.out x ≤ y := by
-  simp only [IsApprox, isGreatest_range_iff v₂.ext_le_ext, isLeast_range_iff v₂.ext_le_ext,
+  simp only [IsSemTrans, isGreatest_range_iff v₂.ext_le_ext, isLeast_range_iff v₂.ext_le_ext,
     forall_and]
 
-open Translation in
+open TransOps in
 /-- **Proposition 3**, `(1) ⇔ (2)`: `⇒⋆` is set inclusion iff `V = vⱼ ∘ T ∘ vᵢ⁻¹`.
 Item (3), `T = vⱼ⁻¹ ∘ V ∘ vᵢ`, is the same statement since each `vᵢ` is a bijection onto `Σᵢ`.
 Completeness of the languages is not needed. -/
 theorem prop3 (hR : CrossImp R) (h : Rep R T) :
     (∀ (a : α) (b : β), (R (inr b) (inl a) ↔ v₂ b ⊆ v₁ a) ∧ (R (inl a) (inr b) ↔ v₁ a ⊆ v₂ b)) ↔
-      IsApprox v₁ v₂ T ∧ IsApprox v₂ v₁ T.swap := by
-  have hT := h.consistent hR
-  rw [isApprox_iff, isApprox_iff]
+      IsSemTrans v₁ v₂ T ∧ IsSemTrans v₂ v₁ T.swap := by
+  have hT := h.isTranslation hR
+  rw [isSemTrans_iff, isSemTrans_iff]
   constructor
   · intro H
     have I : ∀ x y, v₂.ext y ≤ v₁.ext x ↔ y ≤ T.inn x := by
@@ -496,15 +500,15 @@ def NegCons (R : XRel α β) : Prop := NegCons₁₂ R ∧ NegCons₁₂ (swapRe
 
 lemma NegCons.swap (h : NegCons R) : NegCons (swapRel R) := ⟨h.2, by simpa using h.1⟩
 
-namespace Translation
+namespace TransOps
 
 /-- C3 for `(i, j) = (1, 2)`. -/
-structure RDual₁₂ (T : Translation α β) : Prop where
+structure RDual₁₂ (T : TransOps α β) : Prop where
   /-- C3 (Restricted duality), for `λ` with `T⁺ᵢⱼ λ = η ≠ ∗`. -/
   rdual : ∀ (a : α) (b : β), T.out a = b → T.inn (aᶜ : α) = ((bᶜ : β) : WithTop β) ⊓ T.inn (⊤ : α)
 
 /-- C3 for `(1,2)` and `(2,1)`. -/
-def RDual (T : Translation α β) : Prop := T.RDual₁₂ ∧ T.swap.RDual₁₂
+def RDual (T : TransOps α β) : Prop := T.RDual₁₂ ∧ T.swap.RDual₁₂
 
 /-- Theorem 4, `(1) ⇔ (2)`: given I1–I4 and `(⋆±)`, I5 gives C3 (direction `1 → 2`). -/
 lemma rdual₁₂_of_rep (hR : CrossImp R) (hN : NegCons R) (h : Rep R T) : T.RDual₁₂ := by
@@ -537,18 +541,18 @@ lemma negCons₁₂_toRel (h : T.RDual₁₂) : NegCons₁₂ T.toRel where
     rw [← hc, WithTop.coe_le_coe]
     exact le_compl_comm.1 h₂.1
 
-lemma negCons_toRel (h : T.Consistent) (h' : T.RDual) : NegCons T.toRel :=
+lemma negCons_toRel (h : T.IsTranslation) (h' : T.RDual) : NegCons T.toRel :=
   ⟨negCons₁₂_toRel h'.1, by rw [swapRel_toRel h]; exact negCons₁₂_toRel h'.2⟩
 
-end Translation
+end TransOps
 
 /-! ### Theorem 4, `(3) ⇒ (1)` -/
 
 /-- C1–C3 for `1 → 2` from the existence of a joint state-space. -/
-lemma consistent₁₂_of_approx (h : IsApprox v₁ v₂ T) (h' : IsApprox v₂ v₁ T.swap) :
+lemma galApprox_rdual₁₂_of_semTrans (h : IsSemTrans v₁ v₂ T) (h' : IsSemTrans v₂ v₁ T.swap) :
     T.GalApprox ∧ T.RDual₁₂ := by
-  obtain ⟨I, O⟩ := isApprox_iff.1 h
-  obtain ⟨-, O'⟩ := isApprox_iff.1 h'
+  obtain ⟨I, O⟩ := isSemTrans_iff.1 h
+  obtain ⟨-, O'⟩ := isSemTrans_iff.1 h'
   -- C1 is the chain of equivalences in the paper.
   refine ⟨⟨fun y x => (O' y x).symm.trans (I x y), fun x => ?_⟩, ⟨fun a c hc => ?_⟩⟩
   · -- C2: `v₂(T⁻λ) ⊆ v₁ λ ⊆ v₂(T⁺λ)`.
@@ -566,7 +570,7 @@ lemma consistent₁₂_of_approx (h : IsApprox v₁ v₂ T) (h' : IsApprox v₂ 
         simp [v₂.map_compl, hsub, le_compl_iff_disjoint_right]
       simp [key, v₁.map_compl, le_compl_iff_disjoint_right, disjoint_comm]
 
-/-! ### Ultrafilters (as predicates) and states -/
+/-! ### Ultrafilters (as predicates) and bi-states -/
 
 /-- `S ⊆ LLᵢ` is empty or an ultrafilter. Equivalently — the form used here — membership in `S`
 commutes with `∧` and with relative negation `¬a ∧ a'`. -/
@@ -609,9 +613,9 @@ lemma exists_ultra {F : Order.PFilter α} {b : α} (hb : b ∉ F) :
 
 variable (R)
 
-/-- A *state* (proof of Theorem 4): a nonempty, `⇒⋆`-upward closed `ω ⊆ LS₁ ∪ LS₂` whose traces
-`ω ∩ LLᵢ` are empty or ultrafilters. (The paper's *pre-states* are not needed.) -/
-structure IsState (ω : Set (WithTop α ⊕ WithTop β)) : Prop where
+/-- A *bi-state* (proof of Theorem 4): a nonempty, `⇒⋆`-upward closed `ω ⊆ LS₁ ∪ LS₂` whose traces
+`ω ∩ LLᵢ` are empty or ultrafilters. (The paper's *pre-bi-states* are not needed.) -/
+structure IsBiState (ω : Set (WithTop α ⊕ WithTop β)) : Prop where
   nonempty : ω.Nonempty
   upward : ∀ {x y}, R x y → x ∈ ω → y ∈ ω
   ultra₁ : EmptyOrUltra fun a : α => inl ↑a ∈ ω
@@ -619,8 +623,8 @@ structure IsState (ω : Set (WithTop α ⊕ WithTop β)) : Prop where
 
 variable {R}
 
-lemma IsState.swap {ω : Set (WithTop β ⊕ WithTop α)} (h : IsState (swapRel R) ω) :
-    IsState R (Sum.swap ⁻¹' ω) :=
+lemma IsBiState.swap {ω : Set (WithTop β ⊕ WithTop α)} (h : IsBiState (swapRel R) ω) :
+    IsBiState R (Sum.swap ⁻¹' ω) :=
   ⟨let ⟨x, hx⟩ := h.nonempty; ⟨x.swap, by simpa⟩,
     fun hxy hx => h.upward (by simpa [swapRel] using hxy) hx, h.ultra₂, h.ultra₁⟩
 
@@ -662,11 +666,11 @@ variable {U : α → Prop} {V : β → Prop}
 end glue
 
 /-- **Lemma 3** (with `G = V` an ultrafilter, the case used): if `tⱼ ∈ ⇑⋆U` and
-`⇑⋆U ∩ LLⱼ ⊆ V`, then `U ∪ V ∪ {∗₁, ∗₂}` is a state. -/
+`⇑⋆U ∩ LLⱼ ⊆ V`, then `U ∪ V ∪ {∗₁, ∗₂}` is a bi-state. -/
 lemma lemma3 (hR : CrossImp R) (hN : NegCons₁₂ R) {U : α → Prop} {V : β → Prop} (hU : IsUltra U) (hV : IsUltra V)
     (ht : ∃ a, U a ∧ R (inl a) (inr (⊤ : β)))
     (hUV : ∀ (a : α) (b : β), U a → R (inl a) (inr b) → V b) :
-    IsState R (glue U V) := by
+    IsBiState R (glue U V) := by
   refine ⟨⟨inl ⊤, by simp⟩, ?_, by simpa using hU.1, by simpa using hV.1⟩
   rintro x (y | y) hxy hx
   · induction y using WithTop.recTopCoe with
@@ -706,13 +710,13 @@ def emb : α ⊕ β → WithTop α ⊕ WithTop β := Sum.map (↑) (↑)
 @[simp] lemma emb_inr (b : β) : emb (inr b : α ⊕ β) = inr ↑b := rfl
 @[simp] lemma swap_emb (z : α ⊕ β) : (emb z).swap = emb z.swap := by cases z <;> rfl
 
-/-- The core of Theorem 4, `(2) ⇒ (3)`: if `λ ∈ LL₁`, `z ∈ LL₁ ∪ LL₂` and `λ ⇏⋆ z`, some state
+/-- The core of Theorem 4, `(2) ⇒ (3)`: if `λ ∈ LL₁`, `z ∈ LL₁ ∪ LL₂` and `λ ⇏⋆ z`, some bi-state
 contains `λ` but not `z`. `hmax` provides the greatest `κ` with `κ ⇒⋆ η`
 (it is `T⁻₂₁ η`; the paper obtains it as a supremum, using completeness). -/
-lemma exists_state (hR : CrossImp R) (hN : NegCons₁₂ R)
+lemma exists_biState (hR : CrossImp R) (hN : NegCons₁₂ R)
     (hmax : ∀ b : β, ∃ c : WithTop α, ∀ κ, R (inl κ) (inr ↑b) ↔ κ ≤ c)
     (a : α) (z : α ⊕ β) (h : ¬ R (inl ↑a) (emb z)) :
-    ∃ ω, IsState R ω ∧ inl ↑a ∈ ω ∧ emb z ∉ ω := by
+    ∃ ω, IsBiState R ω ∧ inl ↑a ∈ ω ∧ emb z ∉ ω := by
   -- `φ`: the most general `κ ∈ LL₁` with `κ ⇒⋆ z`
   obtain ⟨φ, hφ⟩ : ∃ φ : α, ∀ κ : α, R (inl ↑κ) (emb z) ↔ κ ≤ φ := by
     rcases z with a' | b
@@ -738,7 +742,7 @@ lemma exists_state (hR : CrossImp R) (hN : NegCons₁₂ R)
     rcases z with a' | b
     · simpa using fun h' => hzU a' h' ((hR.1.ext _ _).2 le_rfl)
     · simpa using hzV
-  · -- otherwise `ω = ⇑⋆U` is already a state, with empty trace on `LL₂`
+  · -- otherwise `ω = ⇑⋆U` is already a bi-state, with empty trace on `LL₂`
     refine ⟨{x | ∃ κ, U κ ∧ R (inl ↑κ) x}, ⟨⟨_, a, haU, (hR.1.ext _ _).2 le_rfl⟩,
       fun hxy ⟨κ, hκ, hr⟩ => ⟨κ, hκ, hR.1.trans hr hxy⟩, ?_, ?_⟩,
       ⟨a, haU, (hR.1.ext _ _).2 le_rfl⟩, fun ⟨κ, hκ, hr⟩ => hzU κ hκ hr⟩
@@ -753,35 +757,35 @@ lemma exists_state (hR : CrossImp R) (hN : NegCons₁₂ R)
 
 /-! ### Theorem 4 -/
 
-open Translation
+open TransOps
 
-/-- Theorem 4, `(2) ⇒ (3)`: the canonical joint state-space of states. -/
-theorem theorem4_23 {α β : Type u} [BooleanAlgebra α] [BooleanAlgebra β] {T : Translation α β}
+/-- Theorem 4, `(2) ⇒ (3)`: the canonical joint state-space of bi-states. -/
+theorem theorem4_23 {α β : Type u} [BooleanAlgebra α] [BooleanAlgebra β] {T : TransOps α β}
     {R : XRel α β} (hR : CrossImp R) (hN : NegCons R) (h : Rep R T) :
     ∃ (Ω : Type u) (v₁ : StateEmb α Ω) (v₂ : StateEmb β Ω),
-      IsApprox v₁ v₂ T ∧ IsApprox v₂ v₁ T.swap := by
+      IsSemTrans v₁ v₂ T ∧ IsSemTrans v₂ v₁ T.swap := by
   -- events `ev z = {ω | z ∈ ω}` for `z ∈ LL₁ ∪ LL₂`
-  let ev : α ⊕ β → Set {ω // IsState R ω} := fun z => {ω | emb z ∈ ω.1}
-  -- `λ ⇒⋆ η` iff every state containing `λ` contains `η`
+  let ev : α ⊕ β → Set {ω // IsBiState R ω} := fun z => {ω | emb z ∈ ω.1}
+  -- `λ ⇒⋆ η` iff every bi-state containing `λ` contains `η`
   have key : ∀ z z', R (emb z) (emb z') ↔ ev z ⊆ ev z' := by
     refine fun z z' => ⟨fun hr ω => ω.2.upward hr, fun H => by_contra fun hr => ?_⟩
     rcases z with a | b
-    · obtain ⟨ω, hω, h1, h2⟩ := exists_state hR hN.1 (fun b => ⟨T.inn' b, h.2.inner b⟩) a z' hr
+    · obtain ⟨ω, hω, h1, h2⟩ := exists_biState hR hN.1 (fun b => ⟨T.inn' b, h.2.inner b⟩) a z' hr
       exact h2 (H (a := ⟨ω, hω⟩) h1)
-    · obtain ⟨ω, hω, h1, h2⟩ := exists_state hR.swap hN.2 (fun a => ⟨T.inn a, h.1.inner a⟩) b z'.swap
+    · obtain ⟨ω, hω, h1, h2⟩ := exists_biState hR.swap hN.2 (fun a => ⟨T.inn a, h.1.inner a⟩) b z'.swap
         (by simpa [swapRel] using hr)
       exact h2 (by simpa [ev] using H (a := ⟨_, hω.swap⟩) (by simpa [ev] using h1))
   have inj : ∀ z z', ev z = ev z' → R (emb z) (emb z') ∧ R (emb z') (emb z) := fun z z' he =>
     ⟨(key z z').2 he.le, (key z' z).2 he.ge⟩
   -- the canonical embeddings `vᵢ λ = {ω | λ ∈ ω}`, into `2^{Ωᵢ}` with `Ωᵢ = vᵢ tᵢ`
   -- (built from `∧` and relative negation, as in the remark after Definition 1)
-  let v₁ : StateEmb α {ω // IsState R ω} :=
+  let v₁ : StateEmb α {ω // IsBiState R ω} :=
     RelEmb.ofInfSdiff (fun a => ev (inl a)) (fun a a' => Set.ext fun ω => ω.2.ultra₁.inf a a')
       (fun a a' => Set.ext fun ω => (ω.2.ultra₁.sdiff a a').trans and_comm) fun a a' he =>
       have h := inj _ _ he
       le_antisymm (WithTop.coe_le_coe.1 ((hR.1.ext _ _).1 h.1))
         (WithTop.coe_le_coe.1 ((hR.1.ext _ _).1 h.2))
-  let v₂ : StateEmb β {ω // IsState R ω} :=
+  let v₂ : StateEmb β {ω // IsBiState R ω} :=
     RelEmb.ofInfSdiff (fun b => ev (inr b)) (fun b b' => Set.ext fun ω => ω.2.ultra₂.inf b b')
       (fun b b' => Set.ext fun ω => (ω.2.ultra₂.sdiff b b').trans and_comm) fun b b' he =>
       have h := inj _ _ he
@@ -790,33 +794,33 @@ theorem theorem4_23 {α β : Type u} [BooleanAlgebra α] [BooleanAlgebra β] {T 
   -- conclude with Proposition 3
   exact ⟨_, v₁, v₂, (prop3 hR h).1 fun a b => ⟨key (inr b) (inl a), key (inl a) (inr b)⟩⟩
 
-/-- **Theorem 4.** For a translation `T`, the following are equivalent:
-(1) `T` satisfies C1–C3; (2) the `⇒⋆` defined by `(⋆±)` satisfies I1–I5;
-(3) there is a joint state-space whose approximation is `vⱼ ∘ T ∘ vᵢ⁻¹`.
+/-- **Theorem 4.** For a tuple `T` of translation operators, the following are equivalent:
+(1) `T` is a translation satisfying C3 (i.e. C1–C3); (2) the `⇒⋆` defined by `(⋆±)` satisfies
+I1–I5; (3) there is a joint state-space whose semantic translation is `vⱼ ∘ T ∘ vᵢ⁻¹`.
 Completeness of the languages is not needed. -/
-theorem theorem4 {α β : Type u} [BooleanAlgebra α] [BooleanAlgebra β] (T : Translation α β) :
-    (T.Consistent ∧ T.RDual ↔ ∃ R, CrossImp R ∧ NegCons R ∧ Rep R T) ∧
-    (T.Consistent ∧ T.RDual ↔ ∃ (Ω : Type u) (v₁ : StateEmb α Ω) (v₂ : StateEmb β Ω),
-      IsApprox v₁ v₂ T ∧ IsApprox v₂ v₁ T.swap) := by
+theorem theorem4 {α β : Type u} [BooleanAlgebra α] [BooleanAlgebra β] (T : TransOps α β) :
+    (T.IsTranslation ∧ T.RDual ↔ ∃ R, CrossImp R ∧ NegCons R ∧ Rep R T) ∧
+    (T.IsTranslation ∧ T.RDual ↔ ∃ (Ω : Type u) (v₁ : StateEmb α Ω) (v₂ : StateEmb β Ω),
+      IsSemTrans v₁ v₂ T ∧ IsSemTrans v₂ v₁ T.swap) := by
   refine ⟨⟨fun h => ⟨_, crossImp_toRel h.1, negCons_toRel h.1 h.2, rep_toRel h.1⟩,
-      fun ⟨R, hR, hN, h⟩ => ⟨h.consistent hR, rdual₁₂_of_rep hR hN h,
+      fun ⟨R, hR, hN, h⟩ => ⟨h.isTranslation hR, rdual₁₂_of_rep hR hN h,
         rdual₁₂_of_rep hR.swap hN.swap h.swap⟩⟩,
     ⟨fun h => theorem4_23 (crossImp_toRel h.1) (negCons_toRel h.1 h.2) (rep_toRel h.1), ?_⟩⟩
   rintro ⟨Ω, v₁, v₂, h, h'⟩
-  obtain ⟨g, r⟩ := consistent₁₂_of_approx h h'
-  obtain ⟨g', r'⟩ := consistent₁₂_of_approx h' h
+  obtain ⟨g, r⟩ := galApprox_rdual₁₂_of_semTrans h h'
+  obtain ⟨g', r'⟩ := galApprox_rdual₁₂_of_semTrans h' h
   exact ⟨⟨g, g'⟩, r, r'⟩
 
 end StateSpace
 
 
-/-! # Section 5: common languages (Proposition 5) -/
+/-! # Section 6: common languages (Proposition 5) -/
 
 section Common
 
-open Translation
+open TransOps
 section
-variable {α β : Type*} [BooleanAlgebra α] [BooleanAlgebra β] {T : Translation α β}
+variable {α β : Type*} [BooleanAlgebra α] [BooleanAlgebra β] {T : TransOps α β}
   {R : XRel α β}
 
 /-! ### The four sets of Proposition 5 coincide -/
@@ -832,20 +836,20 @@ lemma prop5_12 (h1 : T.inn a = T.out a) : ∃ b : β, R (inl a) (inr b) ∧ R (i
 
 /-- Prop. 5, `(2) ⇒ (3)`. (The paper cites T3 for `λ ⇒ T⁺ⱼᵢ T⁺ᵢⱼ λ`; it is Lemma 1 (i) and C2.) -/
 lemma prop5_23 (h2 : ∃ b : β, R (inl a) (inr b) ∧ R (inr b) (inl a)) : T.out' (T.out a) = a := by
-  have hT := h.consistent hR
+  have hT := h.isTranslation hR
   obtain ⟨b, hab, hba⟩ := h2
   exact le_antisymm ((h.2.outer _ _).1 (hR.1.trans ((hR.ext₂ _ _).2 ((h.1.outer _ _).1 hab)) hba))
     ((lemma1_i hT.2 _).trans (hT.2.approx _))
 
 /-- Prop. 5, `(3) ⇒ (4)`: C1 twice; the reverse inequality is Lemma 1 (ii) with C2. -/
 lemma prop5_34 (h3 : T.out' (T.out a) = a) : T.inn' (T.inn a) = a := by
-  have hT := h.consistent hR
+  have hT := h.isTranslation hR
   exact le_antisymm ((hT.2.approx _).trans (lemma1_ii hT.1 _))
     ((hT.2.galois _ _).1 ((hT.1.galois _ _).1 h3.le))
 
 /-- Prop. 5, `(4) ⇒ (1)`: C1 (the paper says `(⋆⁻)` twice; the second is `(⋆⁺)`) and C2. -/
 lemma prop5_41 (h4 : T.inn' (T.inn a) = a) : T.inn a = T.out a := by
-  have hT := h.consistent hR
+  have hT := h.isTranslation hR
   exact le_antisymm (hT.1.approx _) ((hT.2.galois _ _).2 h4.ge)
 
 /-- **Proposition 5**, first part: the four sets coincide. -/
@@ -936,7 +940,7 @@ lemma isLUB_coe_image {α : Type*} [Preorder α] {s : Set α} {m : α} (hm : IsL
     | coe u => exact WithTop.coe_le_coe.2 (hm.2 fun a ha => WithTop.coe_le_coe.1 (hu ⟨a, ha, rfl⟩))⟩
 
 variable {α : Type u} {β : Type*} [CompleteBooleanAlgebra α] [BooleanAlgebra β]
-  {T : Translation α β} {R : XRel α β} (hR : CrossImp R) (h : Rep R T)
+  {T : TransOps α β} {R : XRel α β} (hR : CrossImp R) (h : Rep R T)
 include hR h
 
 /-- `λ̄ = ⋁ perfect` is perfectly translatable, with partner `T⁻₁₂ λ̄`. Only completeness of `L₁`
@@ -952,7 +956,7 @@ lemma sSup_perfect : sSup (perfect R) ∈ perfect R := by
 
 /-- **Proposition 5**, second part: if `L₁` is complete and some `λ ≠ f₁` is perfectly
 translatable, then `perfect R` with the inherited operations is a Boolean algebra `γ`, and the
-inclusion `ε₁` and `ε₂ λ = η_λ` make it a common language (Definition 2: non-constant, as `γ` is
+inclusion `ε₁` and `ε₂ λ = η_λ` make it a common language (Definition 3: non-constant, as `γ` is
 nontrivial, Boolean embeddings into `LL₁|_{⋁L}` and `LL₂|_{η_{⋁L}}`), with `ε₁ x ⇔⋆ ε₂ x`.
 Closure under relative negation uses I5 (`hN`). -/
 theorem prop5_common (hN : NegCons R) (hnt : ∃ a ∈ perfect R, a ≠ ⊥) :
@@ -991,7 +995,7 @@ theorem prop5_common (hN : NegCons R) (hnt : ∃ a ∈ perfect R, a ≠ ⊥) :
 end Common
 
 
-/-! # Appendix: eliciting `⇒⋆` from preferences (Definition 4, Lemmas 4–6, Proposition 6)
+/-! # Appendix: eliciting `⇒⋆` from preferences (Definition 5, Lemmas 4–6, Proposition 6)
 
 A bet `1_λ0` on `λ ∈ LSᵢ` is identified with `λ`; `1_∗` is `⊤`.
 `P.pref₁ η λ λ'` means `1_λ0 ≿¹_η 1_λ'0` (agent 1, informed that `η ∈ LS₂` is true), and
@@ -1021,7 +1025,7 @@ def ind (η : WithTop β) (x x' : WithTop α) : Prop := P.pref₁ η x x' ∧ P.
 /-- `1_λ0 ∼¹_η 1_∗`: the bet on `λ` pays for sure given `η`. -/
 def sure (η : WithTop β) (x : WithTop α) : Prop := P.ind η x ⊤
 
-/-- **Definition 4**: the cross-language implication derived from the preferences. -/
+/-- **Definition 5**: the cross-language implication derived from the preferences. -/
 def toRel : XRel α β
   | inl x, inl x' => x ≤ x'
   | inr y, inr y' => y ≤ y'
@@ -1103,7 +1107,7 @@ lemma postulates_toRel (h : P.Axioms) : Postulates P.toRel where
 
 lemma negCons₁₂_toRel (h : P.Axioms) : NegCons₁₂ P.toRel := ⟨h.2.2.1.neg⟩
 
-/-- **Proposition 6** (⇒): P1–P7 imply I1–I5 for the relation of Definition 4. -/
+/-- **Proposition 6** (⇒): P1–P7 imply I1–I5 for the relation of Definition 5. -/
 theorem prop6_1 (h : P.Axioms) : CrossImp P.toRel ∧ NegCons P.toRel :=
   ⟨⟨postulates_toRel h, by
     rw [swapRel_toRel]; exact postulates_toRel ⟨h.2.1, h.1, h.2.2.2, h.2.2.1⟩⟩,
@@ -1167,7 +1171,7 @@ lemma extra_ofRel (hN : NegCons₁₂ R) : (ofRel R).Extra where
     exact hN.neg a b h1 h2
 
 /-- **Proposition 6** (⇐): if `⇒⋆` satisfies I1–I5, the preferences `ofRel ⇒⋆` satisfy P1–P7
-and induce `⇒⋆` via Definition 4. -/
+and induce `⇒⋆` via Definition 5. -/
 theorem prop6_2 (hN : NegCons R) : (ofRel R).Axioms ∧ (ofRel R).toRel = R := by
   refine ⟨⟨basic_ofRel hR, ?_, extra_ofRel hR hN.1, ?_⟩, ?_⟩
   · rw [ofRel_swap]; exact basic_ofRel hR.swap
@@ -1186,13 +1190,13 @@ end Elicitation
 
 /-! # Axiom audit: only `propext`, `Classical.choice`, `Quot.sound` (no `sorryAx`) -/
 
-open Translation in
+open TransOps in
 #print axioms prop1_i
-open Translation in
+open TransOps in
 #print axioms prop1_ii
-open Translation in
+open TransOps in
 #print axioms theorem2
-open Translation in
+open TransOps in
 #print axioms theorem2_formula
 #print axioms prop3
 #print axioms theorem4
